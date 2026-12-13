@@ -1,0 +1,302 @@
+/**
+ * MATERIA — Gestión de clientes
+ * Menú "✺ Materia" en la hoja: alta de clientes, carpeta en Drive por cliente,
+ * ficha con guía de la primera cita y panel de seguimiento con bitácora.
+ */
+
+const HOJA_CLIENTES = 'Clientes';
+const HOJA_BITACORA = 'Bitácora';
+const CARPETA_RAIZ = 'Materia – Clientes';
+
+const COLS_CLIENTES = ['ID', 'Fecha de alta', 'Nombre', 'Empresa', 'Correo', 'Teléfono', 'Idea', 'Servicio', 'Etapa',
+  'Próximo paso', 'Fecha próximo paso', 'Valor propuesta (COP)', 'Estado de pago', 'Carpeta', 'Ficha', 'Última actualización'];
+const C = {}; COLS_CLIENTES.forEach((n, i) => C[n] = i + 1); // índice 1-based por nombre
+
+const COLS_BITACORA = ['Fecha', 'ID', 'Cliente', 'Tipo', 'Resumen', 'Acuerdos', 'Próximo paso'];
+
+const ETAPAS = ['1 · Chispa – Descubrimiento', '2 · Forma – Diseño', '3 · Materia – Construcción', '4 · Vuelo – Lanzamiento',
+  'En pausa', 'Cerrado – ganado', 'Cerrado – perdido'];
+const SERVICIOS = ['Por definir', 'Asesoría', 'Página web', 'MVP automatizado', 'Web + MVP'];
+const PAGOS = ['Sin propuesta', 'Propuesta enviada', 'Propuesta aceptada', 'Anticipo pagado', 'Pagado completo'];
+const TIPOS = ['Cita virtual', 'Llamada', 'Correo', 'WhatsApp', 'Entrega', 'Nota interna'];
+const SUBCARPETAS = ['00 Administrativo – propuesta, contrato, NDA, facturas', '01 Chispa – Descubrimiento',
+  '02 Forma – Diseño y marca', '03 Materia – Construcción', '04 Vuelo – Lanzamiento y métricas'];
+
+/* ---------------- Menú ---------------- */
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('✺ Materia')
+    .addItem('Nuevo cliente', 'abrirNuevoCliente')
+    .addItem('Convertir contacto seleccionado en cliente', 'convertirContacto')
+    .addSeparator()
+    .addItem('Panel del cliente seleccionado', 'abrirPanel')
+    .addToUi();
+}
+
+function abrirNuevoCliente(prefill) {
+  const t = HtmlService.createTemplateFromFile('FormCliente');
+  t.datos = jsonSeguro(Object.assign({}, prefill || {}, { servicios: SERVICIOS, etapas: ETAPAS }));
+  SpreadsheetApp.getUi().showModalDialog(t.evaluate().setWidth(560).setHeight(720), 'Nuevo cliente');
+}
+
+function convertirContacto() {
+  const ui = SpreadsheetApp.getUi();
+  const hoja = SpreadsheetApp.getActiveSheet();
+  const fila = hoja.getActiveRange().getRow();
+  if (hoja.getName() !== 'Contactos' || fila < 2) {
+    ui.alert('Ve a la pestaña "Contactos", haz clic en la fila de la persona y vuelve a elegir esta opción.');
+    return;
+  }
+  const v = hoja.getRange(fila, 1, 1, 8).getValues()[0]; // Fecha, Nombre, Empresa, Correo, Presupuesto, Idea, Aceptó, Estado
+  abrirNuevoCliente({ nombre: v[1], empresa: v[2], correo: v[3], idea: v[5], presupuesto: v[4], filaContacto: fila });
+}
+
+function abrirPanel() {
+  const ui = SpreadsheetApp.getUi();
+  const hoja = SpreadsheetApp.getActiveSheet();
+  const fila = hoja.getActiveRange().getRow();
+  if (hoja.getName() !== HOJA_CLIENTES || fila < 2) {
+    ui.alert('Ve a la pestaña "Clientes", haz clic en la fila del cliente y vuelve a elegir esta opción.');
+    return;
+  }
+  const id = hoja.getRange(fila, C['ID']).getValue();
+  const t = HtmlService.createTemplateFromFile('Panel');
+  t.datos = jsonSeguro({ id: id, etapas: ETAPAS, pagos: PAGOS, tipos: TIPOS });
+  ui.showSidebar(t.evaluate().setTitle('Cliente ' + id));
+}
+
+/* ---------------- Alta de cliente ---------------- */
+
+function guardarCliente(d) {
+  if (!d || !String(d.nombre || '').trim()) throw new Error('El nombre es obligatorio.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const hoja = hojaClientes();
+    const id = nuevoId(hoja);
+    const etiqueta = String(d.empresa || d.nombre).trim();
+    const carpeta = crearCarpetaCliente(id, etiqueta);
+    const ficha = crearFicha(id, d, carpeta);
+    const ahora = new Date();
+
+    hoja.appendRow([id, ahora, limpiarTexto(d.nombre), limpiarTexto(d.empresa), limpiarTexto(d.correo), limpiarTexto(d.telefono),
+      limpiarTexto(d.idea), d.servicio || SERVICIOS[0], d.etapa || ETAPAS[0], limpiarTexto(d.proximoPaso),
+      d.fechaProximo ? aFecha(d.fechaProximo) : '', '', PAGOS[0], '', '', ahora]);
+    const fila = hoja.getLastRow();
+    ponerEnlace(hoja.getRange(fila, C['Carpeta']), 'Abrir carpeta', carpeta.getUrl());
+    ponerEnlace(hoja.getRange(fila, C['Ficha']), 'Abrir ficha', ficha.getUrl());
+
+    registrarBitacora(id, d.nombre, 'Nota interna', 'Alta del cliente' + (d.filaContacto ? ' desde el formulario web' : ''), '', d.proximoPaso || '');
+
+    if (d.filaContacto) {
+      const contactos = SpreadsheetApp.getActive().getSheetByName('Contactos');
+      if (contactos) contactos.getRange(Number(d.filaContacto), 8).setValue('Cliente ' + id);
+    }
+    return { id: id, carpeta: carpeta.getUrl(), ficha: ficha.getUrl() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function nuevoId(hoja) {
+  const ids = hoja.getLastRow() > 1 ? hoja.getRange(2, 1, hoja.getLastRow() - 1, 1).getValues().flat() : [];
+  const max = ids.reduce((m, v) => Math.max(m, Number(String(v).replace(/\D/g, '')) || 0), 0);
+  return 'MAT-' + String(max + 1).padStart(3, '0');
+}
+
+/* ---------------- Carpeta y ficha en Drive ---------------- */
+
+function carpetaRaiz() {
+  const props = PropertiesService.getScriptProperties();
+  const guardada = props.getProperty('CARPETA_RAIZ_ID');
+  if (guardada) {
+    try { const f = DriveApp.getFolderById(guardada); if (!f.isTrashed()) return f; } catch (e) { /* se recrea abajo */ }
+  }
+  const existentes = DriveApp.getFoldersByName(CARPETA_RAIZ);
+  const raiz = existentes.hasNext() ? existentes.next() : DriveApp.createFolder(CARPETA_RAIZ);
+  props.setProperty('CARPETA_RAIZ_ID', raiz.getId());
+  return raiz;
+}
+
+function crearCarpetaCliente(id, etiqueta) {
+  const carpeta = carpetaRaiz().createFolder(id + ' · ' + etiqueta);
+  SUBCARPETAS.forEach(n => carpeta.createFolder(n));
+  return carpeta;
+}
+
+function crearFicha(id, d, carpeta) {
+  const titulo = 'Ficha ' + id + ' · ' + String(d.empresa || d.nombre).trim();
+  const doc = DocumentApp.create(titulo);
+  const b = doc.getBody();
+  const H = DocumentApp.ParagraphHeading;
+
+  b.getParagraphs()[0].setText(titulo).setHeading(H.TITLE);
+  b.appendParagraph('Materia por Lakaja Tech S.A.S. · Información confidencial: las ideas del cliente quedan en reserva.').setItalic(true);
+
+  b.appendParagraph('Datos del cliente').setHeading(H.HEADING1);
+  const tabla = [['Nombre', d.nombre], ['Empresa', d.empresa], ['Correo', d.correo], ['Teléfono', d.telefono],
+    ['Servicio', d.servicio], ['Presupuesto indicado', d.presupuesto], ['Fecha de alta', Utilities.formatDate(new Date(), 'America/Bogota', 'dd/MM/yyyy')]]
+    .map(r => [r[0], String(r[1] || '—')]);
+  b.appendTable(tabla);
+  b.appendParagraph('La idea, en sus palabras').setHeading(H.HEADING2);
+  b.appendParagraph(String(d.idea || '—'));
+
+  b.appendParagraph('Guía para la primera cita (60 min)').setHeading(H.HEADING1);
+  const guia = [
+    ['1. Conocernos (5 min)', ['Presentar a Materia y cómo trabajamos: Chispa → Forma → Materia → Vuelo.', 'Recordar que la idea queda en reserva. Ofrecer NDA si lo quiere.']],
+    ['2. El problema (15 min)', ['¿Qué problema resuelve la idea? ¿A quién le duele más?', '¿Cómo lo resuelven hoy esas personas? ¿Qué les molesta de eso?', '¿Por qué ahora? ¿Qué pasó que te hizo querer hacerlo?']],
+    ['3. La idea (15 min)', ['Si ya existiera, ¿qué haría tu cliente paso a paso?', '¿Qué es lo único que tiene que funcionar sí o sí en la primera versión?', '¿Hay competidores o referentes que te gusten o no te gusten?']],
+    ['4. El negocio (10 min)', ['¿Cómo va a generar ingresos? ¿Quién paga y cuánto?', '¿Qué presupuesto y qué plazos tienes en mente?', '¿Quién toma las decisiones y quién va a operar el producto?']],
+    ['5. Éxito (5 min)', ['En 3 meses, ¿qué tendría que pasar para decir que funcionó?', '¿Qué métrica vamos a mirar? (ventas, registros, citas, horas ahorradas…)']],
+    ['6. Cierre (10 min)', ['Resumir lo que entendimos y las 3 ideas accionables.', 'Acordar el próximo paso y la fecha de envío de la propuesta.']]
+  ];
+  guia.forEach(([seccion, preguntas]) => {
+    b.appendParagraph(seccion).setHeading(H.HEADING3);
+    preguntas.forEach(p => b.appendListItem(p).setGlyphType(DocumentApp.GlyphType.BULLET));
+    b.appendParagraph('Respuestas: ').setItalic(false);
+  });
+
+  b.appendParagraph('Notas de sesiones').setHeading(H.HEADING1);
+  b.appendParagraph('Las sesiones que registres en el panel del cliente se agregan aquí automáticamente.').setItalic(true);
+  doc.saveAndClose();
+
+  const archivo = DriveApp.getFileById(doc.getId());
+  archivo.moveTo(carpeta);
+  return archivo;
+}
+
+/* ---------------- Panel del cliente ---------------- */
+
+function datosCliente(id) {
+  const hoja = hojaClientes();
+  const fila = filaDeCliente(hoja, id);
+  const v = hoja.getRange(fila, 1, 1, COLS_CLIENTES.length).getValues()[0];
+  const enlace = col => hoja.getRange(fila, C[col]).getRichTextValue().getLinkUrl() || '';
+  const fecha = x => x instanceof Date ? Utilities.formatDate(x, 'America/Bogota', 'yyyy-MM-dd') : '';
+
+  const bit = hojaBitacora();
+  const historial = bit.getLastRow() > 1
+    ? bit.getRange(2, 1, bit.getLastRow() - 1, COLS_BITACORA.length).getValues()
+      .filter(r => r[1] === id).reverse()
+      .map(r => ({ fecha: Utilities.formatDate(r[0], 'America/Bogota', 'dd/MM/yyyy HH:mm'), tipo: r[3], resumen: r[4], acuerdos: r[5], proximo: r[6] }))
+    : [];
+
+  return {
+    id: id, nombre: v[C['Nombre'] - 1], empresa: v[C['Empresa'] - 1], correo: v[C['Correo'] - 1], telefono: v[C['Teléfono'] - 1],
+    idea: v[C['Idea'] - 1], servicio: v[C['Servicio'] - 1], etapa: v[C['Etapa'] - 1], proximoPaso: v[C['Próximo paso'] - 1],
+    fechaProximo: fecha(v[C['Fecha próximo paso'] - 1]), valor: v[C['Valor propuesta (COP)'] - 1], pago: v[C['Estado de pago'] - 1],
+    carpeta: enlace('Carpeta'), ficha: enlace('Ficha'), historial: historial
+  };
+}
+
+function guardarAvance(id, cambios, sesion) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const hoja = hojaClientes();
+    const fila = filaDeCliente(hoja, id);
+    const set = (col, val) => hoja.getRange(fila, C[col]).setValue(val);
+    set('Etapa', cambios.etapa);
+    set('Próximo paso', limpiarTexto(cambios.proximoPaso));
+    set('Fecha próximo paso', cambios.fechaProximo ? aFecha(cambios.fechaProximo) : '');
+    set('Valor propuesta (COP)', cambios.valor ? Number(String(cambios.valor).replace(/\D/g, '')) : '');
+    set('Estado de pago', cambios.pago);
+    set('Última actualización', new Date());
+
+    if (sesion && String(sesion.resumen || '').trim()) {
+      const nombre = hoja.getRange(fila, C['Nombre']).getValue();
+      registrarBitacora(id, nombre, sesion.tipo, sesion.resumen, sesion.acuerdos, cambios.proximoPaso);
+      const urlFicha = hoja.getRange(fila, C['Ficha']).getRichTextValue().getLinkUrl();
+      if (urlFicha) agregarNotaAFicha(urlFicha, sesion, cambios.proximoPaso);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return datosCliente(id);
+}
+
+function agregarNotaAFicha(url, s, proximo) {
+  try {
+    const doc = DocumentApp.openByUrl(url);
+    const b = doc.getBody();
+    const fecha = Utilities.formatDate(new Date(), 'America/Bogota', 'dd/MM/yyyy HH:mm');
+    b.appendParagraph(fecha + ' · ' + s.tipo).setHeading(DocumentApp.ParagraphHeading.HEADING3);
+    b.appendParagraph('Resumen: ' + s.resumen);
+    if (s.acuerdos) b.appendParagraph('Acuerdos: ' + s.acuerdos);
+    if (proximo) b.appendParagraph('Próximo paso: ' + proximo);
+    doc.saveAndClose();
+  } catch (e) {
+    console.warn('No se pudo escribir en la ficha: ' + e);
+  }
+}
+
+/* ---------------- Hojas ---------------- */
+
+function hojaClientes() {
+  const libro = SpreadsheetApp.getActive();
+  let h = libro.getSheetByName(HOJA_CLIENTES);
+  if (h) return h;
+  h = libro.insertSheet(HOJA_CLIENTES, 0);
+  encabezado(h, COLS_CLIENTES);
+  const lista = vals => SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(false).build();
+  h.getRange(2, C['Servicio'], 999).setDataValidation(lista(SERVICIOS));
+  h.getRange(2, C['Etapa'], 999).setDataValidation(lista(ETAPAS));
+  h.getRange(2, C['Estado de pago'], 999).setDataValidation(lista(PAGOS));
+  h.getRange(2, C['Fecha de alta'], 999).setNumberFormat('dd/MM/yyyy');
+  h.getRange(2, C['Fecha próximo paso'], 999).setNumberFormat('dd/MM/yyyy');
+  h.getRange(2, C['Última actualización'], 999).setNumberFormat('dd/MM/yyyy HH:mm');
+  h.getRange(2, C['Valor propuesta (COP)'], 999).setNumberFormat('$ #,##0');
+  h.setColumnWidth(C['Idea'], 320);
+  h.setColumnWidth(C['Etapa'], 220);
+  h.setColumnWidth(C['Próximo paso'], 240);
+  return h;
+}
+
+function hojaBitacora() {
+  const libro = SpreadsheetApp.getActive();
+  let h = libro.getSheetByName(HOJA_BITACORA);
+  if (h) return h;
+  h = libro.insertSheet(HOJA_BITACORA);
+  encabezado(h, COLS_BITACORA);
+  h.getRange(2, 1, 999).setNumberFormat('dd/MM/yyyy HH:mm');
+  h.setColumnWidth(5, 360);
+  h.setColumnWidth(6, 280);
+  return h;
+}
+
+function encabezado(h, cols) {
+  h.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold').setBackground('#121110').setFontColor('#F4EFE6');
+  h.setFrozenRows(1);
+}
+
+function registrarBitacora(id, nombre, tipo, resumen, acuerdos, proximo) {
+  hojaBitacora().appendRow([new Date(), id, limpiarTexto(nombre), tipo, limpiarTexto(resumen), limpiarTexto(acuerdos), limpiarTexto(proximo)]);
+}
+
+function filaDeCliente(hoja, id) {
+  const ids = hoja.getRange(2, 1, Math.max(hoja.getLastRow() - 1, 1), 1).getValues().flat();
+  const i = ids.indexOf(id);
+  if (i < 0) throw new Error('No encontré el cliente ' + id);
+  return i + 2;
+}
+
+/* ---------------- Utilidades ---------------- */
+
+function ponerEnlace(rango, texto, url) {
+  rango.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(texto).setLinkUrl(url).build());
+}
+
+function aFecha(iso) {
+  const p = String(iso).split('-').map(Number);
+  return new Date(p[0], p[1] - 1, p[2]);
+}
+
+function limpiarTexto(v) {
+  const t = String(v == null ? '' : v).trim().slice(0, 5000);
+  return /^[=+\-@]/.test(t) ? "'" + t : t;
+}
+
+// JSON seguro para incrustar en <script> (evita cerrar la etiqueta desde los datos).
+function jsonSeguro(obj) {
+  return JSON.stringify(obj).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+}

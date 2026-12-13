@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_blank">
+<?!= HtmlService.createHtmlOutputFromFile('Estilos').getContent(); ?>
+</head>
+<body>
+<div id="vista-form">
+  <p class="eyebrow">✺ Materia · Nuevo cliente</p>
+  <h1>Una idea más, <em>en camino.</em></h1>
+  <p class="muted">Al guardar se crea su carpeta en Drive (con subcarpetas por etapa) y una ficha con la guía para la primera cita.</p>
+
+  <form id="f">
+    <div class="row">
+      <div><label>Nombre *</label><input name="nombre" required></div>
+      <div><label>Empresa</label><input name="empresa"></div>
+    </div>
+    <div class="row">
+      <div><label>Correo</label><input name="correo" type="email"></div>
+      <div><label>Teléfono / WhatsApp</label><input name="telefono"></div>
+    </div>
+    <div class="row">
+      <div><label>Servicio</label><select name="servicio" id="servicio"></select></div>
+      <div><label>Etapa</label><select name="etapa" id="etapa"></select></div>
+    </div>
+    <label>La idea</label><textarea name="idea" rows="4"></textarea>
+    <div class="row">
+      <div><label>Próximo paso</label><input name="proximoPaso" placeholder="Ej: Primera cita virtual"></div>
+      <div><label>Fecha próximo paso</label><input name="fechaProximo" type="date"></div>
+    </div>
+    <input type="hidden" name="presupuesto"><input type="hidden" name="filaContacto">
+    <div class="err" id="err"></div>
+    <div class="actions">
+      <button class="btn" id="guardar" type="submit">Crear cliente y carpeta →</button>
+      <button class="btn btn-ghost" type="button" onclick="google.script.host.close()">Cancelar</button>
+    </div>
+  </form>
+</div>
+
+<div id="vista-ok" style="display:none">
+  <p class="eyebrow">✺ Listo</p>
+  <div class="ok">
+    <h1 id="ok-titulo"></h1>
+    <p>La carpeta y la ficha ya están en tu Drive, dentro de <b>Materia – Clientes</b>.</p>
+    <div class="actions">
+      <a class="btn" id="ok-ficha" href="#">Abrir ficha (guía de la cita)</a>
+      <a class="btn btn-ghost" id="ok-carpeta" href="#">Abrir carpeta</a>
+    </div>
+  </div>
+  <p class="muted" style="margin-top:14px">Para llevar su proceso: en la pestaña <b>Clientes</b> haz clic en su fila y elige <b>✺ Materia → Panel del cliente seleccionado</b>.</p>
+  <div class="actions"><button class="btn btn-ghost" onclick="google.script.host.close()">Cerrar</button></div>
+</div>
+
+<script>
+  const D = <?!= datos ?>;
+  const f = document.getElementById('f');
+  const opts = (sel, list) => list.forEach(v => sel.add(new Option(v, v)));
+  opts(document.getElementById('servicio'), D.servicios);
+  opts(document.getElementById('etapa'), D.etapas);
+  ['nombre', 'empresa', 'correo', 'telefono', 'idea', 'presupuesto', 'filaContacto'].forEach(k => { if (D[k] != null && D[k] !== '') f[k].value = D[k]; });
+  if (!f.proximoPaso.value) f.proximoPaso.value = 'Primera cita virtual';
+
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    const btn = document.getElementById('guardar'), err = document.getElementById('err');
+    btn.disabled = true; btn.textContent = 'Creando carpeta…'; err.style.display = 'none';
+    const datos = Object.fromEntries(new FormData(f));
+    google.script.run
+      .withSuccessHandler(r => {
+        document.getElementById('vista-form').style.display = 'none';
+        document.getElementById('vista-ok').style.display = 'block';
+        document.getElementById('ok-titulo').textContent = r.id + ' · ' + (datos.empresa || datos.nombre);
+        document.getElementById('ok-ficha').href = r.ficha;
+        document.getElementById('ok-carpeta').href = r.carpeta;
+      })
+      .withFailureHandler(x => {
+        btn.disabled = false; btn.textContent = 'Crear cliente y carpeta →';
+        err.textContent = 'No se pudo guardar: ' + x.message; err.style.display = 'block';
+      })
+      .guardarCliente(datos);
+  });
+</script>
+</body>
+</html>

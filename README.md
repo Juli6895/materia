@@ -12,7 +12,15 @@ Materia es una marca de Lakaja Tech S.A.S. (NIT 901.950.742-0).
 | Carpeta | Qué contiene |
 |---|---|
 | `materia-web/` | Sitio estático (HTML, CSS, JS) publicado en Vercel. Configuración editable en `config.js`. |
-| `google-apps-script/` | Script de Google Apps Script que guarda los contactos del formulario en la hoja "Materia - Contactos" y envía un aviso a contacto@lakaja.co. |
+| `google-apps-script/` | Script de la hoja "Materia - Contactos": guarda los contactos del formulario web, avisa a contacto@lakaja.co y agrega el menú **✺ Materia** para gestionar clientes. |
+
+## Gestión de clientes (hoja "Materia - Contactos")
+
+Menú **✺ Materia** dentro de la hoja:
+
+- **Nuevo cliente**: formulario de alta. Crea la fila en la pestaña *Clientes* (ID `MAT-001`, `MAT-002`…), una carpeta en Drive dentro de *Materia – Clientes* con subcarpetas por etapa y una ficha (Google Doc) con la guía para la primera cita.
+- **Convertir contacto seleccionado en cliente**: igual que el anterior, con los datos de una fila de *Contactos*.
+- **Panel del cliente seleccionado**: etapa, próximo paso, propuesta, pagos y registro de sesiones. Cada sesión queda en la pestaña *Bitácora* y en la ficha del cliente.
 
 ## Publicar cambios del sitio
 

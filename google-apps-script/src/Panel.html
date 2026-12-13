@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_blank">
+<?!= HtmlService.createHtmlOutputFromFile('Estilos').getContent(); ?>
+</head>
+<body>
+<p class="eyebrow" id="cargando">Cargando cliente…</p>
+
+<div id="panel" style="display:none">
+  <p class="eyebrow"><span id="p-id"></span> · <span id="p-servicio"></span></p>
+  <h1 id="p-nombre"></h1>
+  <p class="muted" id="p-contacto"></p>
+  <div class="stages" id="p-stages"><span></span><span></span><span></span><span></span></div>
+  <p class="muted" id="p-etapa-txt"></p>
+  <div class="actions" style="margin-top:8px">
+    <a class="btn" id="p-ficha" href="#">Ficha</a>
+    <a class="btn btn-ghost" id="p-carpeta" href="#">Carpeta</a>
+  </div>
+
+  <h2>Estado del proceso</h2>
+  <label>Etapa</label><select id="etapa"></select>
+  <label>Próximo paso</label><input id="proximoPaso">
+  <label>Fecha próximo paso</label><input id="fechaProximo" type="date">
+  <div class="row">
+    <div><label>Valor propuesta (COP)</label><input id="valor" inputmode="numeric" placeholder="0"></div>
+    <div><label>Pago</label><select id="pago"></select></div>
+  </div>
+
+  <h2>Registrar sesión</h2>
+  <label>Tipo</label><select id="tipo"></select>
+  <label>Resumen</label><textarea id="resumen" placeholder="¿Qué hablaron? ¿Qué descubriste?"></textarea>
+  <label>Acuerdos</label><textarea id="acuerdos" placeholder="Compromisos de cada parte"></textarea>
+  <p class="muted">La sesión se guarda en la bitácora y en la ficha del cliente.</p>
+
+  <div class="err" id="err"></div>
+  <div class="actions"><button class="btn" id="guardar">Guardar avance</button></div>
+  <p class="muted" id="guardado" style="display:none">✓ Guardado</p>
+
+  <h2>Historial</h2>
+  <div id="historial"></div>
+
+  <h2>La idea</h2>
+  <div class="card" id="p-idea"></div>
+</div>
+
+<script>
+  const D = <?!= datos ?>;
+  const $ = id => document.getElementById(id);
+  const opts = (sel, list) => list.forEach(v => sel.add(new Option(v, v)));
+  opts($('etapa'), D.etapas); opts($('pago'), D.pagos); opts($('tipo'), D.tipos);
+
+  function pintar(c) {
+    $('cargando').style.display = 'none'; $('panel').style.display = 'block';
+    $('p-id').textContent = c.id; $('p-servicio').textContent = c.servicio || '';
+    $('p-nombre').textContent = c.empresa ? c.empresa : c.nombre;
+    $('p-contacto').textContent = [c.empresa ? c.nombre : '', c.correo, c.telefono].filter(Boolean).join(' · ');
+    const n = D.etapas.indexOf(c.etapa);
+    [...$('p-stages').children].forEach((s, i) => s.classList.toggle('on', n >= 0 && n < 4 && i <= n || n === 5));
+    $('p-etapa-txt').textContent = c.etapa;
+    $('p-ficha').href = c.ficha || '#'; $('p-carpeta').href = c.carpeta || '#';
+    $('etapa').value = c.etapa; $('proximoPaso').value = c.proximoPaso || ''; $('fechaProximo').value = c.fechaProximo || '';
+    $('valor').value = c.valor ? Number(c.valor).toLocaleString('es-CO') : ''; $('pago').value = c.pago;
+    $('p-idea').textContent = c.idea || '—';
+    const h = $('historial'); h.innerHTML = '';
+    if (!c.historial.length) h.innerHTML = '<p class="muted">Aún no hay sesiones.</p>';
+    c.historial.forEach(e => {
+      const d = document.createElement('div'); d.className = 'entry';
+      const b = document.createElement('b'); b.textContent = e.fecha + ' · ' + e.tipo; d.appendChild(b);
+      [e.resumen, e.acuerdos && 'Acuerdos: ' + e.acuerdos, e.proximo && 'Próximo: ' + e.proximo].filter(Boolean).forEach(t => {
+        const p = document.createElement('div'); p.className = 'muted'; p.textContent = t; d.appendChild(p);
+      });
+      h.appendChild(d);
+    });
+  }
+
+  function error(x) { $('err').textContent = x.message || x; $('err').style.display = 'block'; }
+
+  google.script.run.withSuccessHandler(pintar).withFailureHandler(error).datosCliente(D.id);
+
+  $('guardar').addEventListener('click', () => {
+    const btn = $('guardar'); btn.disabled = true; btn.textContent = 'Guardando…'; $('err').style.display = 'none';
+    const cambios = { etapa: $('etapa').value, proximoPaso: $('proximoPaso').value, fechaProximo: $('fechaProximo').value, valor: $('valor').value, pago: $('pago').value };
+    const sesion = { tipo: $('tipo').value, resumen: $('resumen').value, acuerdos: $('acuerdos').value };
+    google.script.run
+      .withSuccessHandler(c => {
+        pintar(c); $('resumen').value = ''; $('acuerdos').value = '';
+        btn.disabled = false; btn.textContent = 'Guardar avance';
+        $('guardado').style.display = 'block'; setTimeout(() => $('guardado').style.display = 'none', 2500);
+      })
+      .withFailureHandler(x => { btn.disabled = false; btn.textContent = 'Guardar avance'; error(x); })
+      .guardarAvance(D.id, cambios, sesion);
+  });
+</script>
+</body>
+</html>
