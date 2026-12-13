@@ -16,9 +16,15 @@ Materia es una marca de Lakaja Tech S.A.S. (NIT 901.950.742-0).
 
 ## Publicar cambios del sitio
 
+El proyecto de Vercel está conectado a este repositorio (carpeta raíz: `materia-web`).
+
+- **Cada cambio en `main` se publica solo** en https://materia-roan.vercel.app.
+- Cada rama o pull request genera una **vista previa** con su propia URL, sin tocar el sitio en vivo.
+
 ```powershell
-cd materia-web
-npx vercel deploy --prod
+git add -A
+git commit -m "Describe el cambio"
+git push
 ```
 
 ## Actualizar el script del formulario
