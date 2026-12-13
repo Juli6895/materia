@@ -26,8 +26,7 @@ function doGet(e) {
   }
   return t.evaluate()
     .setTitle('Materia · Admin')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .setFaviconUrl('https://materia-roan.vercel.app/favicon.svg');
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 /** Todas las cifras del tablero. */
