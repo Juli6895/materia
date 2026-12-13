@@ -21,6 +21,7 @@ Menú **✺ Materia** dentro de la hoja:
 - **Nuevo cliente**: formulario de alta. Crea la fila en la pestaña *Clientes* (ID `MAT-001`, `MAT-002`…), una carpeta en Drive dentro de *Materia – Clientes* con subcarpetas por etapa y una ficha (Google Doc) con la guía para la primera cita.
 - **Convertir contacto seleccionado en cliente**: igual que el anterior, con los datos de una fila de *Contactos*.
 - **Panel del cliente seleccionado**: etapa, próximo paso, propuesta, pagos y registro de sesiones. Cada sesión queda en la pestaña *Bitácora* y en la ficha del cliente.
+- **Escribir notas en grande**: ventana amplia para tomar notas sin límite durante la cita. El texto completo se guarda en la ficha; la *Bitácora* guarda hasta 49.000 caracteres por sesión. Mientras escribes, se guarda un borrador en el computador.
 
 ## Publicar cambios del sitio
 

@@ -30,7 +30,28 @@ function onOpen() {
     .addItem('Convertir contacto seleccionado en cliente', 'convertirContacto')
     .addSeparator()
     .addItem('Panel del cliente seleccionado', 'abrirPanel')
+    .addItem('Escribir notas en grande (cliente seleccionado)', 'abrirNotas')
     .addToUi();
+}
+
+function abrirNotas() {
+  const hoja = SpreadsheetApp.getActiveSheet();
+  const fila = hoja.getActiveRange().getRow();
+  if (hoja.getName() !== HOJA_CLIENTES || fila < 2) {
+    SpreadsheetApp.getUi().alert('Ve a la pestaña "Clientes", haz clic en la fila del cliente y vuelve a elegir esta opción.');
+    return;
+  }
+  abrirNotasDe(hoja.getRange(fila, C['ID']).getValue());
+}
+
+// También se llama desde el panel lateral (botón "Escribir en grande").
+function abrirNotasDe(id) {
+  const hoja = hojaClientes();
+  const fila = filaDeCliente(hoja, id);
+  const nombre = hoja.getRange(fila, C['Empresa']).getValue() || hoja.getRange(fila, C['Nombre']).getValue();
+  const t = HtmlService.createTemplateFromFile('Notas');
+  t.datos = jsonSeguro({ id: id, nombre: nombre, tipos: TIPOS });
+  SpreadsheetApp.getUi().showModalDialog(t.evaluate().setWidth(1100).setHeight(780), 'Notas · ' + id);
 }
 
 function abrirNuevoCliente(prefill) {
@@ -203,16 +224,36 @@ function guardarAvance(id, cambios, sesion) {
     set('Estado de pago', cambios.pago);
     set('Última actualización', new Date());
 
-    if (sesion && String(sesion.resumen || '').trim()) {
-      const nombre = hoja.getRange(fila, C['Nombre']).getValue();
-      registrarBitacora(id, nombre, sesion.tipo, sesion.resumen, sesion.acuerdos, cambios.proximoPaso);
-      const urlFicha = hoja.getRange(fila, C['Ficha']).getRichTextValue().getLinkUrl();
-      if (urlFicha) agregarNotaAFicha(urlFicha, sesion, cambios.proximoPaso);
-    }
+    if (sesion && String(sesion.resumen || '').trim()) registrarSesion(hoja, fila, id, sesion, cambios.proximoPaso);
   } finally {
     lock.releaseLock();
   }
   return datosCliente(id);
+}
+
+// Guarda una sesión escrita en la ventana grande de notas.
+function guardarSesion(id, sesion) {
+  if (!sesion || !String(sesion.resumen || '').trim()) throw new Error('Las notas están vacías.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const hoja = hojaClientes();
+    const fila = filaDeCliente(hoja, id);
+    registrarSesion(hoja, fila, id, sesion, hoja.getRange(fila, C['Próximo paso']).getValue());
+    hoja.getRange(fila, C['Última actualización']).setValue(new Date());
+  } finally {
+    lock.releaseLock();
+  }
+  return true;
+}
+
+// La ficha (Google Doc) guarda el texto completo, sin límite.
+// La bitácora guarda hasta donde permite una celda de Google Sheets.
+function registrarSesion(hoja, fila, id, sesion, proximo) {
+  const nombre = hoja.getRange(fila, C['Nombre']).getValue();
+  registrarBitacora(id, nombre, sesion.tipo, sesion.resumen, sesion.acuerdos, proximo);
+  const urlFicha = hoja.getRange(fila, C['Ficha']).getRichTextValue().getLinkUrl();
+  if (urlFicha) agregarNotaAFicha(urlFicha, sesion, proximo);
 }
 
 function agregarNotaAFicha(url, s, proximo) {
@@ -221,7 +262,7 @@ function agregarNotaAFicha(url, s, proximo) {
     const b = doc.getBody();
     const fecha = Utilities.formatDate(new Date(), 'America/Bogota', 'dd/MM/yyyy HH:mm');
     b.appendParagraph(fecha + ' · ' + s.tipo).setHeading(DocumentApp.ParagraphHeading.HEADING3);
-    b.appendParagraph('Resumen: ' + s.resumen);
+    String(s.resumen).split(/\r?\n/).forEach(linea => b.appendParagraph(linea));
     if (s.acuerdos) b.appendParagraph('Acuerdos: ' + s.acuerdos);
     if (proximo) b.appendParagraph('Próximo paso: ' + proximo);
     doc.saveAndClose();
@@ -291,8 +332,11 @@ function aFecha(iso) {
   return new Date(p[0], p[1] - 1, p[2]);
 }
 
+// Una celda de Google Sheets admite 50.000 caracteres; lo que pase de ahí queda completo en la ficha.
+const MAX_CELDA = 49000;
 function limpiarTexto(v) {
-  const t = String(v == null ? '' : v).trim().slice(0, 5000);
+  let t = String(v == null ? '' : v).trim();
+  if (t.length > MAX_CELDA) t = t.slice(0, MAX_CELDA) + ' … (continúa en la ficha del cliente)';
   return /^[=+\-@]/.test(t) ? "'" + t : t;
 }
 

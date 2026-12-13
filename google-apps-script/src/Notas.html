@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_blank">
+<?!= HtmlService.createHtmlOutputFromFile('Estilos').getContent(); ?>
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; gap: 10px; padding: 16px 20px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+  .top h1 { margin: 0; }
+  .top select { width: auto; }
+  #notas { flex: 1; min-height: 320px; font-size: 17px; line-height: 1.6; padding: 18px 20px; border-radius: 14px; resize: none; }
+  #acuerdos { min-height: 70px; }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .bar .actions { margin: 0; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <p class="eyebrow" style="margin-bottom:4px">✺ Notas · <span id="cid"></span></p>
+      <h1 id="cnombre"></h1>
+    </div>
+    <div><label style="margin-top:0">Tipo</label><select id="tipo"></select></div>
+  </div>
+
+  <textarea id="notas" placeholder="Escribe aquí todo lo que necesites: lo que dijo el cliente, ideas, preguntas, bocetos en palabras… No hay límite."></textarea>
+  <textarea id="acuerdos" placeholder="Acuerdos y próximos pasos (opcional)"></textarea>
+
+  <div class="err" id="err"></div>
+  <div class="bar">
+    <span class="muted"><span id="contador">0 palabras</span> · <span id="borrador">El borrador se guarda solo en este computador mientras escribes.</span></span>
+    <div class="actions">
+      <button class="btn btn-ghost" onclick="google.script.host.close()">Cerrar</button>
+      <button class="btn" id="guardar">Guardar en la ficha y la bitácora</button>
+    </div>
+  </div>
+
+<script>
+  const D = <?!= datos ?>;
+  const $ = id => document.getElementById(id);
+  const KEY = 'materia-notas-' + D.id;
+  $('cid').textContent = D.id; $('cnombre').textContent = D.nombre;
+  D.tipos.forEach(v => $('tipo').add(new Option(v, v)));
+
+  // Recuperar borrador
+  try {
+    const b = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (b) { $('notas').value = b.notas || ''; $('acuerdos').value = b.acuerdos || ''; if (b.tipo) $('tipo').value = b.tipo; $('borrador').textContent = 'Recuperé tu borrador sin guardar.'; }
+  } catch (e) {}
+
+  const contar = () => { const n = ($('notas').value.trim().match(/\S+/g) || []).length; $('contador').textContent = n + (n === 1 ? ' palabra' : ' palabras'); };
+  let t;
+  const guardarBorrador = () => {
+    contar(); clearTimeout(t);
+    t = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ notas: $('notas').value, acuerdos: $('acuerdos').value, tipo: $('tipo').value })); $('borrador').textContent = 'Borrador guardado en este computador.'; } catch (e) {} }, 600);
+  };
+  ['notas', 'acuerdos', 'tipo'].forEach(id => $(id).addEventListener('input', guardarBorrador));
+  contar(); $('notas').focus();
+
+  $('guardar').addEventListener('click', () => {
+    if (!$('notas').value.trim()) { $('err').textContent = 'Escribe algo antes de guardar.'; $('err').style.display = 'block'; return; }
+    const btn = $('guardar'); btn.disabled = true; btn.textContent = 'Guardando…'; $('err').style.display = 'none';
+    google.script.run
+      .withSuccessHandler(() => {
+        try { localStorage.removeItem(KEY); } catch (e) {}
+        btn.textContent = '✓ Guardado'; $('borrador').textContent = 'Guardado en la ficha y en la bitácora.';
+        setTimeout(() => google.script.host.close(), 1200);
+      })
+      .withFailureHandler(x => { btn.disabled = false; btn.textContent = 'Guardar en la ficha y la bitácora'; $('err').textContent = 'No se pudo guardar (tu borrador sigue aquí): ' + x.message; $('err').style.display = 'block'; })
+      .guardarSesion(D.id, { tipo: $('tipo').value, resumen: $('notas').value, acuerdos: $('acuerdos').value });
+  });
+</script>
+</body>
+</html>

@@ -28,8 +28,10 @@
   </div>
 
   <h2>Registrar sesión</h2>
+  <button class="btn" id="grande" type="button" style="width:100%;justify-content:center;background:var(--chispa)">✎ Escribir notas en grande</button>
+  <p class="muted" style="margin-top:6px">Abre una ventana amplia para escribir sin límite durante la cita.</p>
   <label>Tipo</label><select id="tipo"></select>
-  <label>Resumen</label><textarea id="resumen" placeholder="¿Qué hablaron? ¿Qué descubriste?"></textarea>
+  <label>Notas</label><textarea id="resumen" class="grow" style="min-height:180px" placeholder="¿Qué hablaron? ¿Qué descubriste? Escribe todo lo que necesites."></textarea>
   <label>Acuerdos</label><textarea id="acuerdos" placeholder="Compromisos de cada parte"></textarea>
   <p class="muted">La sesión se guarda en la bitácora y en la ficha del cliente.</p>
 
@@ -62,12 +64,17 @@
     $('etapa').value = c.etapa; $('proximoPaso').value = c.proximoPaso || ''; $('fechaProximo').value = c.fechaProximo || '';
     $('valor').value = c.valor ? Number(c.valor).toLocaleString('es-CO') : ''; $('pago').value = c.pago;
     $('p-idea').textContent = c.idea || '—';
+    pintarHistorial(c);
+  }
+
+  function pintarHistorial(c) {
     const h = $('historial'); h.innerHTML = '';
     if (!c.historial.length) h.innerHTML = '<p class="muted">Aún no hay sesiones.</p>';
     c.historial.forEach(e => {
       const d = document.createElement('div'); d.className = 'entry';
       const b = document.createElement('b'); b.textContent = e.fecha + ' · ' + e.tipo; d.appendChild(b);
-      [e.resumen, e.acuerdos && 'Acuerdos: ' + e.acuerdos, e.proximo && 'Próximo: ' + e.proximo].filter(Boolean).forEach(t => {
+      const corto = s => String(s).length > 280 ? String(s).slice(0, 280) + '… (completo en la ficha)' : s;
+      [corto(e.resumen), e.acuerdos && 'Acuerdos: ' + e.acuerdos, e.proximo && 'Próximo: ' + e.proximo].filter(Boolean).forEach(t => {
         const p = document.createElement('div'); p.className = 'muted'; p.textContent = t; d.appendChild(p);
       });
       h.appendChild(d);
@@ -77,6 +84,16 @@
   function error(x) { $('err').textContent = x.message || x; $('err').style.display = 'block'; }
 
   google.script.run.withSuccessHandler(pintar).withFailureHandler(error).datosCliente(D.id);
+
+  // El cuadro de notas crece mientras escribes.
+  const crecer = el => { el.style.height = 'auto'; el.style.height = Math.max(el.scrollHeight + 4, 180) + 'px'; };
+  $('resumen').addEventListener('input', e => crecer(e.target));
+
+  // Ventana grande de notas; al cerrarla, actualiza el historial del panel.
+  $('grande').addEventListener('click', () => {
+    google.script.run.withFailureHandler(error).abrirNotasDe(D.id);
+  });
+  window.addEventListener('focus', () => google.script.run.withSuccessHandler(pintarHistorial).datosCliente(D.id));
 
   $('guardar').addEventListener('click', () => {
     const btn = $('guardar'); btn.disabled = true; btn.textContent = 'Guardando…'; $('err').style.display = 'none';
