@@ -61,6 +61,7 @@
     <div class="err" id="err"></div>
     <div class="actions">
       <button class="btn" id="guardar" type="submit">Crear cliente y carpeta →</button>
+      <button class="btn btn-ghost" type="button" onclick="descargar()" title="Guarda una copia en tu computador">⬇ Descargar</button>
       <button class="btn btn-ghost" type="button" onclick="cerrar()">Cancelar</button>
     </div>
   </form>
@@ -71,8 +72,10 @@
   <div class="ok">
     <h1 id="ok-titulo"></h1>
     <p>La carpeta y la ficha ya están en tu Drive, dentro de <b>Materia – Clientes</b>.</p>
+    <p id="ok-aviso" class="err" style="display:none"></p>
     <div class="actions">
       <a class="btn" id="ok-ficha" href="#">Abrir ficha (guía de la cita)</a>
+      <button class="btn btn-ghost" type="button" onclick="descargar()">⬇ Descargar copia</button>
       <a class="btn btn-ghost" id="ok-carpeta" href="#">Abrir carpeta</a>
     </div>
   </div>
@@ -123,6 +126,32 @@
   ['nombre', 'empresa', 'correo', 'telefono', 'idea', 'presupuesto', 'filaContacto'].forEach(k => { if (D[k] != null && D[k] !== '') f[k].value = D[k]; });
   if (!f.proximoPaso.value) f.proximoPaso.value = 'Primera cita virtual';
 
+  // Descarga un documento (.doc, se abre con Word o Google Docs) con todo lo escrito en el formulario.
+  function descargar() {
+    const datos = Object.assign(Object.fromEntries(new FormData(f)), valores);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/\n/g, '<br>');
+    const si = (k, extra) => datos[k] === 'Sí' && extra ? 'Sí · ' + extra : (datos[k] || '—');
+    const filas = [
+      ['Nombre', datos.nombre], ['Empresa', datos.empresa], ['Correo', datos.correo], ['Teléfono / WhatsApp', datos.telefono],
+      ['Empresa constituida', si('constituida', datos.constituida === 'Sí' ? datos.tiempo : '')], ['Objeto social principal', datos.objetoSocial],
+      ['Tipo de proyecto', datos.tipoProyecto], ['Página web', si('tieneWeb', datos.web)],
+      ['Algo iniciado', datos.iniciado === 'Sí' ? 'Sí · ' + datos.avance + '% de avance' : datos.iniciado], ['Qué tienen hoy', datos.iniciado === 'Sí' ? datos.queTienen : ''],
+      ['Servicio', datos.servicio], ['Etapa', datos.etapa], ['Presupuesto indicado', datos.presupuesto],
+      ['Próximo paso', datos.proximoPaso], ['Fecha próximo paso', datos.fechaProximo]
+    ];
+    const hoy = new Date().toLocaleDateString('es-CO');
+    const html = '<html><head><meta charset="utf-8"><title>Ficha</title></head><body style="font-family:Arial,sans-serif">' +
+      '<h1>Ficha · ' + esc(datos.empresa || datos.nombre || 'Cliente') + '</h1>' +
+      '<p><i>Materia por Lakaja Tech S.A.S. · Información confidencial · Descargada el ' + hoy + '</i></p>' +
+      '<table border="1" cellpadding="6" style="border-collapse:collapse">' +
+      filas.map(([k, v]) => '<tr><td><b>' + k + '</b></td><td>' + (esc(v) || '—') + '</td></tr>').join('') + '</table>' +
+      '<h2>La idea</h2><p>' + (esc(datos.idea) || '—') + '</p></body></html>';
+    const nombre = ('Ficha ' + (datos.empresa || datos.nombre || 'cliente') + ' ' + hoy).replace(/[\\/:*?"<>|]/g, '-') + '.doc';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' }));
+    a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+  }
+
   f.addEventListener('submit', e => {
     e.preventDefault();
     const btn = document.getElementById('guardar'), err = document.getElementById('err');
@@ -133,7 +162,12 @@
         document.getElementById('vista-form').style.display = 'none';
         document.getElementById('vista-ok').style.display = 'block';
         document.getElementById('ok-titulo').textContent = r.id + ' · ' + (datos.empresa || datos.nombre);
-        document.getElementById('ok-ficha').href = r.ficha;
+        if (r.ficha) document.getElementById('ok-ficha').href = r.ficha;
+        else {
+          document.getElementById('ok-ficha').style.display = 'none';
+          const a = document.getElementById('ok-aviso'); a.style.display = 'block';
+          a.textContent = 'El cliente y la carpeta quedaron guardados, pero la ficha no se pudo crear (' + r.fichaError + '). Descarga una copia y súbela a la carpeta.';
+        }
         document.getElementById('ok-carpeta').href = r.carpeta;
         if (WEB) {
           document.getElementById('ok-ayuda').style.display = 'none';
@@ -142,7 +176,7 @@
       })
       .withFailureHandler(x => {
         btn.disabled = false; btn.textContent = 'Crear cliente y carpeta →';
-        err.textContent = 'No se pudo guardar: ' + x.message; err.style.display = 'block';
+        err.textContent = 'No se pudo guardar: ' + x.message + ' · Usa "⬇ Descargar" para no perder lo que escribiste.'; err.style.display = 'block';
       })
       .guardarCliente(datos);
   });

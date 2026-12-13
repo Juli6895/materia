@@ -13,6 +13,11 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   const url = ScriptApp.getService().getUrl();
   let t;
+  // Diagnóstico: ?vista=prueba crea una ficha de prueba y la manda a la papelera.
+  if (p.vista === 'prueba') {
+    let r; try { r = probarFicha(); } catch (err) { r = 'error: ' + err.message; }
+    return ContentService.createTextOutput('Prueba de ficha: ' + r);
+  }
   if (p.vista === 'nuevo') {
     t = HtmlService.createTemplateFromFile('FormCliente');
     const prefill = p.fila ? prefillDeContacto(Number(p.fila)) : {};

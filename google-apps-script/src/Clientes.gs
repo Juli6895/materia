@@ -130,7 +130,8 @@ function guardarCliente(d) {
     const id = nuevoId(hoja);
     const etiqueta = String(d.empresa || d.nombre).trim();
     const carpeta = crearCarpetaCliente(id, etiqueta);
-    const ficha = crearFicha(id, d, carpeta);
+    let ficha = null, fichaError = '';
+    try { ficha = crearFicha(id, d, carpeta); } catch (e) { fichaError = e.message; console.error('Ficha ' + id + ': ' + e.stack); }
     const ahora = new Date();
 
     hoja.appendRow([id, ahora, limpiarTexto(d.nombre), limpiarTexto(d.empresa), limpiarTexto(d.correo), limpiarTexto(d.telefono),
@@ -141,7 +142,8 @@ function guardarCliente(d) {
       d.iniciado === 'Sí' ? Number(d.avance || 0) / 100 : '', d.iniciado === 'Sí' ? limpiarTexto(d.queTienen) : '']);
     const fila = hoja.getLastRow();
     ponerEnlace(hoja.getRange(fila, C['Carpeta']), 'Abrir carpeta', carpeta.getUrl());
-    ponerEnlace(hoja.getRange(fila, C['Ficha']), 'Abrir ficha', ficha.getUrl());
+    if (ficha) ponerEnlace(hoja.getRange(fila, C['Ficha']), 'Abrir ficha', ficha.getUrl());
+    else hoja.getRange(fila, C['Ficha']).setValue('Sin ficha (error: ' + fichaError + ')');
 
     registrarBitacora(id, d.nombre, 'Nota interna', 'Alta del cliente' + (d.filaContacto ? ' desde el formulario web' : ''), '', d.proximoPaso || '');
 
@@ -149,7 +151,7 @@ function guardarCliente(d) {
       const contactos = libro().getSheetByName('Contactos');
       if (contactos) contactos.getRange(Number(d.filaContacto), 8).setValue('Cliente ' + id);
     }
-    return { id: id, carpeta: carpeta.getUrl(), ficha: ficha.getUrl() };
+    return { id: id, carpeta: carpeta.getUrl(), ficha: ficha ? ficha.getUrl() : '', fichaError: fichaError };
   } finally {
     lock.releaseLock();
   }
@@ -176,9 +178,18 @@ function carpetaRaiz() {
 }
 
 function crearCarpetaCliente(id, etiqueta) {
-  const carpeta = carpetaRaiz().createFolder(id + ' · ' + etiqueta);
-  SUBCARPETAS.forEach(n => carpeta.createFolder(n));
+  const raiz = carpetaRaiz();
+  const nombre = id + ' · ' + etiqueta;
+  const ya = raiz.getFoldersByName(nombre);
+  const carpeta = ya.hasNext() ? ya.next() : raiz.createFolder(nombre);
+  SUBCARPETAS.forEach(n => { if (!carpeta.getFoldersByName(n).hasNext()) carpeta.createFolder(n); });
   return carpeta;
+}
+
+function tituloDoc(b, texto, nivel) {
+  const p = b.appendParagraph(texto);
+  p.setHeading(nivel);
+  return p;
 }
 
 function crearFicha(id, d, carpeta) {
@@ -187,16 +198,18 @@ function crearFicha(id, d, carpeta) {
   const b = doc.getBody();
   const H = DocumentApp.ParagraphHeading;
 
-  b.getParagraphs()[0].setText(titulo).setHeading(H.TITLE);
+  const p0 = b.getParagraphs()[0];
+  p0.setText(titulo);
+  p0.setHeading(H.TITLE);
   b.appendParagraph('Materia por Lakaja Tech S.A.S. · Información confidencial: las ideas del cliente quedan en reserva.').setItalic(true);
 
-  b.appendParagraph('Datos del cliente').setHeading(H.HEADING1);
+  tituloDoc(b, 'Datos del cliente', H.HEADING1);
   const tabla = [['Nombre', d.nombre], ['Empresa', d.empresa], ['Correo', d.correo], ['Teléfono', d.telefono],
     ['Servicio', d.servicio], ['Presupuesto indicado', d.presupuesto], ['Fecha de alta', Utilities.formatDate(new Date(), 'America/Bogota', 'dd/MM/yyyy')]]
     .map(r => [r[0], String(r[1] || '—')]);
   b.appendTable(tabla);
 
-  b.appendParagraph('Empresa y proyecto').setHeading(H.HEADING2);
+  tituloDoc(b, 'Empresa y proyecto', H.HEADING2);
   const sino = (v, extra) => v === 'Sí' && extra ? 'Sí · ' + extra : (v || '—');
   b.appendTable([
     ['Empresa constituida', sino(d.constituida, d.constituida === 'Sí' ? d.tiempo : '')],
@@ -207,10 +220,10 @@ function crearFicha(id, d, carpeta) {
     ['Qué tienen hoy', d.iniciado === 'Sí' ? String(d.queTienen || '—') : '—']
   ]);
 
-  b.appendParagraph('La idea, en sus palabras').setHeading(H.HEADING2);
+  tituloDoc(b, 'La idea, en sus palabras', H.HEADING2);
   b.appendParagraph(String(d.idea || '—'));
 
-  b.appendParagraph('Guía para la primera cita (60 min)').setHeading(H.HEADING1);
+  tituloDoc(b, 'Guía para la primera cita (60 min)', H.HEADING1);
   const guia = [
     ['1. Conocernos (5 min)', ['Presentar a Materia y cómo trabajamos: Chispa → Forma → Materia → Vuelo.', 'Recordar que la idea queda en reserva. Ofrecer NDA si lo quiere.']],
     ['2. El problema (15 min)', ['¿Qué problema resuelve la idea? ¿A quién le duele más?', '¿Cómo lo resuelven hoy esas personas? ¿Qué les molesta de eso?', '¿Por qué ahora? ¿Qué pasó que te hizo querer hacerlo?']],
@@ -220,12 +233,12 @@ function crearFicha(id, d, carpeta) {
     ['6. Cierre (10 min)', ['Resumir lo que entendimos y las 3 ideas accionables.', 'Acordar el próximo paso y la fecha de envío de la propuesta.']]
   ];
   guia.forEach(([seccion, preguntas]) => {
-    b.appendParagraph(seccion).setHeading(H.HEADING3);
+    tituloDoc(b, seccion, H.HEADING3);
     preguntas.forEach(p => b.appendListItem(p).setGlyphType(DocumentApp.GlyphType.BULLET));
     b.appendParagraph('Respuestas: ').setItalic(false);
   });
 
-  b.appendParagraph('Notas de sesiones').setHeading(H.HEADING1);
+  tituloDoc(b, 'Notas de sesiones', H.HEADING1);
   b.appendParagraph('Las sesiones que registres en el panel del cliente se agregan aquí automáticamente.').setItalic(true);
   doc.saveAndClose();
 
@@ -313,7 +326,7 @@ function agregarNotaAFicha(url, s, proximo) {
     const doc = DocumentApp.openByUrl(url);
     const b = doc.getBody();
     const fecha = Utilities.formatDate(new Date(), 'America/Bogota', 'dd/MM/yyyy HH:mm');
-    b.appendParagraph(fecha + ' · ' + s.tipo).setHeading(DocumentApp.ParagraphHeading.HEADING3);
+    tituloDoc(b, fecha + ' · ' + s.tipo, DocumentApp.ParagraphHeading.HEADING3);
     String(s.resumen).split(/\r?\n/).forEach(linea => b.appendParagraph(linea));
     if (s.acuerdos) b.appendParagraph('Acuerdos: ' + s.acuerdos);
     if (proximo) b.appendParagraph('Próximo paso: ' + proximo);
@@ -418,4 +431,16 @@ function limpiarTexto(v) {
 // JSON seguro para incrustar en <script> (evita cerrar la etiqueta desde los datos).
 function jsonSeguro(obj) {
   return JSON.stringify(obj).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+}
+
+/** Diagnóstico: crea una ficha de prueba y la envía a la papelera. Devuelve 'ok' si todo funciona. */
+function probarFicha() {
+  const tmp = DriveApp.createFolder('Prueba ficha Materia (se borra sola)');
+  try {
+    const f = crearFicha('PRUEBA', { nombre: 'Prueba', empresa: 'Prueba', constituida: 'Sí', tiempo: '1 a 3 años', iniciado: 'Sí', avance: 40, idea: 'Prueba' }, tmp);
+    f.setTrashed(true);
+    return 'ok';
+  } finally {
+    tmp.setTrashed(true);
+  }
 }
