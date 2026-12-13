@@ -116,7 +116,12 @@ function filaSitio_(h, criterio) {
 function buscarSitio(dominio) {
   const h = hojaSitios_();
   const fila = filaSitio_(h, dominio);
-  if (fila < 0) return { encontrado: false, dominio: normalizarDominio_(dominio) };
+  if (fila < 0) {
+    // No lo creamos desde aquí: ¿existe en internet? Lo leemos para poder rehacerlo.
+    let en = null;
+    try { en = analizarSitioExistente_(dominio); } catch (e) { console.warn('Analizar ' + dominio + ': ' + e.message); }
+    return Object.assign({ encontrado: false, dominio: normalizarDominio_(dominio) }, en ? { existeEnLinea: true, plataforma: en.plataforma, datos: en.datos } : {});
+  }
   const r = h.getRange(fila, 1, 1, COLS_SITIOS.length).getValues()[0];
   let datos = {};
   try { datos = JSON.parse(r[S['Datos'] - 1] || '{}'); } catch (e) {}
@@ -126,6 +131,66 @@ function buscarSitio(dominio) {
     estadoPago: r[S['Estado pago'] - 1], idCliente: r[S['ID cliente'] - 1], datos: datos,
     previa: datos.modo === 'html' ? indexGuardado_(r[0]) : ''
   };
+}
+
+/* ---------------- Sitios que ya existen en internet ---------------- */
+
+function textoPlano_(h) {
+  return String(h || '').replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;|&#8220;|&#8221;/g, '"').replace(/&#8217;|&#39;|&apos;/g, "'")
+    .replace(/&#8211;|&#8212;/g, '-').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(Number(n))).replace(/&#x([0-9a-f]+);/gi, (m, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&([aeiou])(acute|grave|uml|circ);/gi, (m, v, t) => ({ a: { acute: 'á' }, e: { acute: 'é' }, i: { acute: 'í' }, o: { acute: 'ó' }, u: { acute: 'ú', uml: 'ü' } }[v.toLowerCase()][t.toLowerCase()] || v)[v === v.toUpperCase() ? 'toUpperCase' : 'toString']())
+    .replace(/&ntilde;/g, 'ñ').replace(/&Ntilde;/g, 'Ñ').replace(/&iexcl;/g, '¡').replace(/&iquest;/g, '¿').replace(/&hellip;/g, '…').replace(/&[a-z]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function metaContenido_(html, clave) {
+  const r1 = new RegExp('<meta[^>]+(?:property|name)=["\']' + clave + '["\'][^>]*content=["\']([^"\']*)["\']', 'i').exec(html);
+  const r2 = new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]*(?:property|name)=["\']' + clave + '["\']', 'i').exec(html);
+  return textoPlano_((r1 || r2 || [])[1] || '');
+}
+
+/** Lee la página pública de un dominio y devuelve datos para rehacerla (sin guardar nada). */
+function analizarSitioExistente_(dominio) {
+  dominio = normalizarDominio_(dominio);
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(dominio)) return null;
+  let r = null;
+  for (const u of ['https://' + dominio, 'https://www.' + dominio, 'http://' + dominio]) {
+    try {
+      const x = UrlFetchApp.fetch(u, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MateriaBot/1.0)' } });
+      if (x.getResponseCode() < 400 && /html/i.test(String(x.getHeaders()['Content-Type'] || 'text/html'))) { r = x; break; }
+    } catch (e) {}
+  }
+  if (!r) return null;
+  const html = r.getContentText().slice(0, 600000);
+  if (!/<html|<body|<head/i.test(html)) return null;
+  const cab = r.getHeaders() || {};
+  const plataforma = cab['x-vercel-id'] ? 'Vercel' : /wp-content|wp-json/i.test(html) ? 'WordPress' : /wixstatic|wix\.com/i.test(html) ? 'Wix'
+    : /cdn\.shopify|shopify/i.test(html) ? 'Shopify' : /squarespace/i.test(html) ? 'Squarespace' : /godaddy|websitebuilder/i.test(html) ? 'GoDaddy' : 'otra plataforma';
+
+  const titulo = textoPlano_((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [])[1]);
+  const empresa = (metaContenido_(html, 'og:site_name') || titulo.split(/\s[|–—-]\s/)[0] || dominio).slice(0, 80);
+  const desc = metaContenido_(html, 'og:description') || metaContenido_(html, 'description');
+  const limpio = html.replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ' ');
+  const abs = u => { u = String(u || '').trim(); return /^\/\//.test(u) ? 'https:' + u : /^https:\/\//i.test(u) ? u : /^\//.test(u) ? 'https://' + dominio + u : ''; };
+
+  const parrafos = [];
+  limpio.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, (m, t) => { t = textoPlano_(t); if (t.length >= 60 && t !== desc && parrafos.length < 3) parrafos.push(t.slice(0, 400)); return m; });
+  const titulos = [];
+  limpio.replace(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/gi, (m, t) => { t = textoPlano_(t); if (t.length >= 3 && t.length <= 60 && titulos.indexOf(t) < 0 && titulos.length < 8) titulos.push(t); return m; });
+
+  const wa = (/(?:wa\.me\/|whatsapp\.com\/send\/?\?phone=)\+?(\d{10,13})/i.exec(html) || [])[1] || '';
+  const tel = (/href=["']tel:([+\d\s().-]{7,20})["']/i.exec(html) || [])[1] || '';
+  const correo = (/mailto:([^"'?\s<>]+@[^"'?\s<>]+)/i.exec(html) || [])[1] || '';
+  const red = re => { const m = re.exec(html); return m ? 'https://' + m[1] : ''; };
+  const logo = abs((/<img[^>]+src=["']([^"']+)["'][^>]*(?:class|alt|id)=["'][^"']*logo/i.exec(html) || /<img[^>]+(?:class|alt|id)=["'][^"']*logo[^"']*["'][^>]*src=["']([^"']+)["']/i.exec(html) || [])[1]);
+  const color = (metaContenido_(html, 'theme-color').match(/^#[0-9a-f]{6}$/i) || [''])[0];
+
+  return { plataforma: plataforma, datos: {
+    empresa: empresa, eslogan: titulo !== empresa ? titulo.replace(empresa, '').replace(/^[\s|–—-]+|[\s|–—-]+$/g, '').slice(0, 120) : '', descripcion: [desc].concat(parrafos).filter(Boolean).join('\n'),
+    servicios: titulos.slice(0, 6).join('\n'), whatsapp: wa.replace(/^57(\d{10})$/, '$1'), telefono: tel.trim(), correo: correo,
+    instagram: red(/(instagram\.com\/[A-Za-z0-9_.]+)/i), facebook: red(/(facebook\.com\/(?!sharer|share|tr\b|plugins|profile\.php\b)[A-Za-z0-9_.-]{3,})/i), tiktok: red(/(tiktok\.com\/@[A-Za-z0-9_.]+)/i),
+    logo: logo, imagen: abs(metaContenido_(html, 'og:image')), color: color
+  } };
 }
 
 /* ---------------- Diseño propio (HTML subido) ---------------- */

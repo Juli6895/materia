@@ -258,9 +258,22 @@
   /* ---------- buscar existente ---------- */
   function cargarExistente(r) {
     const box = $('res-buscar'); box.innerHTML = '';
+    if (!r.encontrado && r.existeEnLinea) {
+      const a = el('div', null, 'aviso');
+      a.appendChild(el('p', '✓ Sí existe: ' + r.dominio + ' está en línea en ' + r.plataforma + ' (no la creamos desde aquí, por eso no puedo editarla directamente).', null));
+      a.appendChild(el('p', 'Leí su contenido y puedo rehacerla con el diseño de Materia: cargo los datos que encontré, tú los revisas y se publica una versión nueva. Mientras no cambien los registros DNS del dominio, la gente seguirá viendo la página actual.'));
+      const b = el('button', 'Rehacerla con los datos que encontré →', 'link');
+      b.onclick = () => {
+        $('modo').children[0].click(); limpiar(); llenar(r.datos || {});
+        $('dominio').value = r.dominio; $('yaEsDelCliente').checked = true;
+        $('editando').textContent = 'Datos tomados de ' + r.dominio + ' (' + r.plataforma + '). Revísalos y corrígelos antes de publicar.';
+        $('empresa').scrollIntoView({ behavior: 'smooth' });
+      };
+      a.appendChild(b); box.appendChild(a); return;
+    }
     if (!r.encontrado) {
       const a = el('div', null, 'aviso');
-      a.appendChild(el('span', 'No encontré una página nuestra con "' + r.dominio + '". '));
+      a.appendChild(el('span', 'No encontré una página nuestra ni en línea con "' + r.dominio + '". '));
       const b = el('button', 'Crearla como empresa nueva con ese dominio →', 'link');
       b.onclick = () => { $('modo').children[0].click(); $('dominio').value = r.dominio; $('yaEsDelCliente').checked = true; $('empresa').focus(); };
       a.appendChild(b); box.appendChild(a); return;
