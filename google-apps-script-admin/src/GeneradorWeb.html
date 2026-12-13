@@ -33,6 +33,11 @@
   .aviso { background: var(--papel); border-radius: 12px; padding: 12px 14px; font-size: 14px; margin-top: 10px; }
   .oculto { display: none; }
   .ok a { color: var(--tinta); font-weight: 700; }
+  .subir { border: 2px dashed #d9d2c4; border-radius: 14px; padding: 22px; text-align: center; margin-top: 12px; }
+  .subir.encima { border-color: var(--chispa); background: #fff6f1; }
+  .subir input[type=file] { display: none; }
+  .lista-archivos { font: 12px "JetBrains Mono"; max-height: 180px; overflow: auto; margin-top: 10px; text-align: left; }
+  .lista-archivos div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid #f0eadf; }
 </style>
 </head>
 <body>
@@ -73,9 +78,24 @@
   <div class="lay">
     <div>
       <div class="box">
-        <h2>2 · Información de la empresa</h2>
+        <h2>2 · ¿Cómo hacemos la página?</h2>
         <p class="muted" id="editando"></p>
+        <div class="seg seg-col" id="tipo">
+          <button data-tipo="cero" class="on">✺ Crear desde cero — lleno los datos y Materia arma el diseño</button>
+          <button data-tipo="html">⬆ Ya tengo el HTML con el diseño (front) — solo subirlo y publicarlo</button>
+        </div>
         <label>Nombre de la empresa *</label><input id="empresa">
+        <div id="campos-html" class="oculto">
+          <div class="subir" id="zona">
+            <p style="margin:0 0 10px"><b>Arrastra aquí los archivos o la carpeta del diseño</b></p>
+            <p class="muted" style="margin:0 0 12px">index.html, estilos (.css), scripts (.js) e imágenes. Máximo 15 MB.</p>
+            <label class="btn btn-ghost" style="display:inline-flex;margin:0 4px;text-transform:none;letter-spacing:0;font:500 15px 'Space Grotesk'">Elegir archivos<input type="file" id="f-archivos" multiple></label>
+            <label class="btn btn-ghost" style="display:inline-flex;margin:0 4px;text-transform:none;letter-spacing:0;font:500 15px 'Space Grotesk'">Elegir carpeta<input type="file" id="f-carpeta" webkitdirectory multiple></label>
+            <div class="lista-archivos" id="lista-archivos"></div>
+          </div>
+          <p class="muted" id="nota-archivos">La vista previa muestra el index.html; las imágenes o estilos en archivos aparte se ven completos al publicar.</p>
+        </div>
+        <div id="campos-plantilla">
         <label>Frase principal (eslogan)</label><input id="eslogan" placeholder="Ej: Café de origen tostado en casa">
         <label>¿Quiénes son? (descripción)</label><textarea id="descripcion" rows="4"></textarea>
         <label>Servicios o productos — uno por línea, "Nombre: detalle"</label>
@@ -88,6 +108,7 @@
         <label>Foto de portada (enlace https)</label><input id="imagen" placeholder="https://…/foto.jpg">
         <label>Colores de marca (principal y acento)</label>
         <div class="colores"><input type="color" id="color" value="#1f4fff"><input type="color" id="color2" value="#ffb020"></div>
+        </div>
       </div>
 
       <div class="box">
@@ -174,7 +195,7 @@
   const $ = id => document.getElementById(id);
   const CAMPOS = ['empresa','eslogan','descripcion','servicios','whatsapp','telefono','correo','horario','direccion','ciudad','instagram','facebook','tiktok','logo','imagen','color','color2'];
   const CONTACTO = ['firstName','lastName','companyName','email','phone','address1','city','state','zip','country'];
-  let estado = { proyecto: '', idCliente: '', clientes: [], sitios: [], config: {} };
+  let estado = { proyecto: '', idCliente: '', clientes: [], sitios: [], config: {}, tipo: 'cero', archivos: [], guardados: 0, previa: '' };
   $('volver').href = D.volver;
 
   const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
@@ -211,6 +232,7 @@
   }
   function llenar(d) { CAMPOS.forEach(k => { if (d[k] != null && d[k] !== '') $(k).value = d[k]; }); vistaPrevia(); }
   function limpiar() {
+    estado.archivos = []; estado.guardados = 0; estado.previa = ''; pintarArchivos(); ponerTipo('cero');
     CAMPOS.forEach(k => $(k).value = ''); $('color').value = '#1f4fff'; $('color2').value = '#ffb020';
     ['dominio','valor','correoCliente','descripcionPago','mensaje','buscar'].forEach(k => $(k).value = '');
     $('yaEsDelCliente').checked = false; $('cliente').value = '';
@@ -246,6 +268,10 @@
     limpiar();
     estado.proyecto = r.proyecto; estado.idCliente = r.idCliente || '';
     llenar(r.datos || {});
+    if (r.datos && r.datos.modo === 'html') {
+      estado.guardados = (r.datos.archivos || []).length; estado.previa = r.previa || '';
+      ponerTipo('html'); pintarArchivos();
+    }
     $('dominio').value = r.dominio || '';
     $('yaEsDelCliente').checked = /^Del cliente/.test(r.estadoDominio || '');
     $('cobrar').checked = false; $('cobrar').onchange();
@@ -266,9 +292,91 @@
   let t;
   function vistaPrevia() {
     clearTimeout(t);
+    if (estado.tipo === 'html') {
+      const idx = estado.archivos.find(a => a.ruta.toLowerCase() === 'index.html') || (estado.archivos.filter(a => /\.html?$/i.test(a.ruta) && a.ruta.indexOf('/') < 0).length === 1 ? estado.archivos.find(a => /\.html?$/i.test(a.ruta)) : null);
+      $('preview').srcdoc = idx ? new TextDecoder('utf-8').decode(Uint8Array.from(atob(idx.base64), c => c.charCodeAt(0)))
+        : (estado.previa || '<p style="font-family:sans-serif;color:#6E6A62;padding:30px">Sube los archivos del diseño para verlo aquí.</p>');
+      return;
+    }
     t = setTimeout(() => google.script.run.withSuccessHandler(html => $('preview').srcdoc = html).vistaPreviaSitio(datos()), 450);
   }
   CAMPOS.forEach(k => $(k).addEventListener('input', vistaPrevia));
+
+  /* ---------- tipo: desde cero o HTML propio ---------- */
+  function ponerTipo(tipo) {
+    estado.tipo = tipo;
+    [...$('tipo').children].forEach(x => x.classList.toggle('on', x.dataset.tipo === tipo));
+    $('campos-plantilla').classList.toggle('oculto', tipo !== 'cero');
+    $('campos-html').classList.toggle('oculto', tipo !== 'html');
+    vistaPrevia();
+  }
+  $('tipo').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ponerTipo(b.dataset.tipo); });
+
+  const MAX_BYTES = 15 * 1024 * 1024;
+  const IGNORAR = /(^|\/)(\.|node_modules\/|thumbs\.db$|desktop\.ini$)/i;
+  function leer(file, ruta) {
+    return new Promise((ok, mal) => {
+      const r = new FileReader();
+      r.onload = () => ok({ ruta: ruta, base64: String(r.result).split(',')[1] || '', tam: file.size });
+      r.onerror = () => mal(new Error('No pude leer ' + ruta));
+      r.readAsDataURL(file);
+    });
+  }
+  async function agregarArchivos(pares) {
+    error('');
+    pares = pares.filter(p => !IGNORAR.test(p.ruta));
+    // Si todo viene dentro de una misma carpeta, se quita esa carpeta para que index.html quede en la raíz.
+    const primeras = [...new Set(pares.map(p => p.ruta.split('/')[0]))];
+    if (primeras.length === 1 && pares.every(p => p.ruta.indexOf('/') > 0)) pares.forEach(p => p.ruta = p.ruta.slice(primeras[0].length + 1));
+    try {
+      const nuevos = await Promise.all(pares.map(p => leer(p.file, p.ruta)));
+      const mapa = {}; estado.archivos.concat(nuevos).forEach(a => mapa[a.ruta] = a);
+      estado.archivos = Object.values(mapa);
+      const total = estado.archivos.reduce((s, a) => s + a.tam, 0);
+      if (total > MAX_BYTES) { estado.archivos = []; error('Los archivos pesan más de 15 MB. Comprime las imágenes e inténtalo de nuevo.'); }
+    } catch (e) { error(e.message); }
+    pintarArchivos(); vistaPrevia();
+  }
+  function pintarArchivos() {
+    const l = $('lista-archivos'); l.innerHTML = '';
+    if (!estado.archivos.length) {
+      if (estado.guardados) l.appendChild(el('p', 'Hay ' + estado.guardados + ' archivos guardados de la versión publicada. Sube archivos nuevos para reemplazarlos, o publica de nuevo con los mismos.', 'muted'));
+      return;
+    }
+    const total = estado.archivos.reduce((s, a) => s + a.tam, 0);
+    estado.archivos.sort((a, b) => a.ruta.localeCompare(b.ruta)).forEach(a => {
+      const d = el('div'); d.appendChild(el('span', a.ruta)); d.appendChild(el('span', (a.tam / 1024).toFixed(1) + ' KB')); l.appendChild(d);
+    });
+    const pie = el('div'); pie.appendChild(el('b', estado.archivos.length + ' archivos · ' + (total / 1048576).toFixed(2) + ' MB'));
+    const q = el('button', 'Quitar todos', 'link'); q.onclick = () => { estado.archivos = []; pintarArchivos(); vistaPrevia(); }; pie.appendChild(q);
+    l.appendChild(pie);
+    if (!estado.archivos.some(a => a.ruta.toLowerCase() === 'index.html') && estado.archivos.filter(a => /\.html?$/i.test(a.ruta) && a.ruta.indexOf('/') < 0).length !== 1)
+      l.appendChild(el('p', '⚠ Falta el index.html (la página de inicio).', 'vencido'));
+  }
+  $('f-archivos').onchange = e => { agregarArchivos([...e.target.files].map(f => ({ file: f, ruta: f.name }))); e.target.value = ''; };
+  $('f-carpeta').onchange = e => { agregarArchivos([...e.target.files].map(f => ({ file: f, ruta: f.webkitRelativePath || f.name }))); e.target.value = ''; };
+  // Arrastrar y soltar (archivos o carpetas)
+  const zona = $('zona');
+  ['dragenter','dragover'].forEach(ev => zona.addEventListener(ev, e => { e.preventDefault(); zona.classList.add('encima'); }));
+  ['dragleave','drop'].forEach(ev => zona.addEventListener(ev, e => { e.preventDefault(); zona.classList.remove('encima'); }));
+  function recorrer(entrada, base) {
+    return new Promise(ok => {
+      if (entrada.isFile) entrada.file(f => ok([{ file: f, ruta: base + f.name }]), () => ok([]));
+      else if (entrada.isDirectory) {
+        const lector = entrada.createReader(); let todos = [];
+        const leerMas = () => lector.readEntries(async lote => {
+          if (!lote.length) { const sub = await Promise.all(todos.map(x => recorrer(x, base + entrada.name + '/'))); ok(sub.flat()); }
+          else { todos = todos.concat(lote); leerMas(); }
+        }, () => ok([]));
+        leerMas();
+      } else ok([]);
+    });
+  }
+  zona.addEventListener('drop', async e => {
+    const items = [...(e.dataTransfer.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    const pares = items.length ? (await Promise.all(items.map(x => recorrer(x, '')))).flat() : [...e.dataTransfer.files].map(f => ({ file: f, ruta: f.name }));
+    agregarArchivos(pares);
+  });
   $('btn-preview').onclick = vistaPrevia;
 
   /* ---------- dominio ---------- */
@@ -301,8 +409,10 @@
       proyecto: estado.proyecto, idCliente: estado.idCliente,
       dominio: $('dominio').value, dominioYaEsDelCliente: $('yaEsDelCliente').checked,
       cobrar: $('cobrar').checked, valor: $('valor').value, correoCliente: $('correoCliente').value,
-      descripcionPago: $('descripcionPago').value, mensaje: $('mensaje').value
+      descripcionPago: $('descripcionPago').value, mensaje: $('mensaje').value,
+      modo: estado.tipo, archivos: estado.tipo === 'html' ? estado.archivos.map(a => ({ ruta: a.ruta, base64: a.base64 })) : []
     });
+    if (d.modo === 'html' && !d.archivos.length && !estado.guardados) return error('Sube los archivos del diseño (al menos el index.html).');
     if (!d.empresa.trim()) return error('Escribe el nombre de la empresa.');
     if (d.cobrar && !confirm('Se publicará la página y se enviará el link de pago por $ ' + num(String(d.valor).replace(/\D/g, '')) + ' a ' + d.correoCliente + '. ¿Continuar?')) return;
     llamar('generarSitio', [d], r => {

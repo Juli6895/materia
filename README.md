@@ -41,6 +41,8 @@ npx clasp create-deployment -i AKfycbxJkmzcJGq8abWOuh7WnbBqV2q5ol8RnEbCDXKm1RXOf
 
 Dirección directa: la del panel + `?vista=sitios` (o `?vista=sitios&dominio=miempresa.com` para abrir una existente).
 
+Al inicio pregunta cómo se hace la página: **Crear desde cero** (llenas los datos y se usa la plantilla de Materia) o **Ya tengo el HTML** (subes los archivos o la carpeta del diseño: index.html, .css, .js e imágenes, máximo 15 MB). Los archivos subidos se guardan en Drive, carpeta *Materia – Sitios (archivos)*, para volver a publicar sin subirlos otra vez.
+
 1. **Empresa nueva**: llenas la información (o la tomas de un cliente de la hoja), ves la vista previa y das **Publicar página**.
    - Se publica en Vercel en un subdominio gratis (`nombre-empresa.vercel.app`).
    - Si marcas el cobro, se crea un **link de pago en Bold** y se envía por correo al cliente con copia a ti.

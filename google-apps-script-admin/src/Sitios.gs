@@ -123,8 +123,78 @@ function buscarSitio(dominio) {
   return {
     encontrado: true, proyecto: r[0], url: r[S['URL'] - 1], dominio: r[S['Dominio propio'] - 1],
     estadoDominio: r[S['Estado dominio'] - 1], valor: r[S['Valor (COP)'] - 1], linkPago: r[S['Link de pago'] - 1],
-    estadoPago: r[S['Estado pago'] - 1], idCliente: r[S['ID cliente'] - 1], datos: datos
+    estadoPago: r[S['Estado pago'] - 1], idCliente: r[S['ID cliente'] - 1], datos: datos,
+    previa: datos.modo === 'html' ? indexGuardado_(r[0]) : ''
   };
+}
+
+/* ---------------- Diseño propio (HTML subido) ---------------- */
+
+const CARPETA_SITIOS = 'Materia – Sitios (archivos)';
+const MAX_BYTES_SITIO = 15 * 1024 * 1024;
+
+function carpetaSitios_() {
+  const it = DriveApp.getFoldersByName(CARPETA_SITIOS);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(CARPETA_SITIOS);
+}
+
+function carpetaProyecto_(proyecto) {
+  const it = carpetaSitios_().getFoldersByName(proyecto);
+  return it.hasNext() ? it.next() : null;
+}
+
+/** Revisa y ordena los archivos subidos: rutas seguras, que exista index.html y tamaño máximo. */
+function validarArchivos_(lista) {
+  if (!Array.isArray(lista) || !lista.length) throw new Error('Sube los archivos del diseño (al menos el .html).');
+  if (lista.length > 300) throw new Error('Máximo 300 archivos por página.');
+  let total = 0;
+  const vistos = {};
+  const archivos = lista.map(a => {
+    const ruta = String(a.ruta || '').replace(/\\/g, '/').replace(/^\/+/, '').trim();
+    if (!ruta || ruta.length > 200 || /(^|\/)\.\.?(\/|$)/.test(ruta) || /[<>:"|?*\x00-\x1f]/.test(ruta))
+      throw new Error('Nombre de archivo no permitido: ' + ruta);
+    if (vistos[ruta.toLowerCase()]) throw new Error('Archivo repetido: ' + ruta);
+    vistos[ruta.toLowerCase()] = true;
+    const data = String(a.base64 || '');
+    total += Math.floor(data.length * 3 / 4);
+    return { file: ruta, data: data, encoding: 'base64' };
+  });
+  if (total > MAX_BYTES_SITIO) throw new Error('Los archivos pesan más de 15 MB. Comprime las imágenes o súbelas a otro lado.');
+  if (!archivos.some(a => a.file.toLowerCase() === 'index.html')) {
+    const htmls = archivos.filter(a => /\.html?$/i.test(a.file) && a.file.indexOf('/') < 0);
+    if (htmls.length !== 1) throw new Error('Falta el archivo index.html (la página de inicio) en la raíz.');
+    htmls[0].file = 'index.html';
+  }
+  return archivos;
+}
+
+/** Guarda una copia de los archivos en Drive para poder volver a publicar sin subirlos otra vez. */
+function guardarArchivosDrive_(proyecto, archivos) {
+  const vieja = carpetaProyecto_(proyecto);
+  if (vieja) vieja.setTrashed(true);
+  const carpeta = carpetaSitios_().createFolder(proyecto);
+  archivos.forEach(a => carpeta.createFile(Utilities.newBlob(Utilities.base64Decode(a.data), null, a.file)));
+}
+
+function leerArchivosDrive_(proyecto) {
+  const carpeta = carpetaProyecto_(proyecto);
+  if (!carpeta) throw new Error('No encontré los archivos guardados de esta página: súbelos de nuevo.');
+  const out = [];
+  const it = carpeta.getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    out.push({ file: f.getName(), data: Utilities.base64Encode(f.getBlob().getBytes()), encoding: 'base64' });
+  }
+  if (!out.length) throw new Error('La carpeta de archivos de esta página está vacía: súbelos de nuevo.');
+  return out;
+}
+
+function indexGuardado_(proyecto) {
+  try {
+    const c = carpetaProyecto_(proyecto);
+    const it = c && c.getFilesByName('index.html');
+    return it && it.hasNext() ? it.next().getBlob().getDataAsString('UTF-8') : '';
+  } catch (e) { return ''; }
 }
 
 /* ---------------- Vista previa y generación ---------------- */
@@ -159,11 +229,23 @@ function generarSitio(d) {
     const h = hojaSitios_();
     let fila = d.proyecto ? filaSitio_(h, d.proyecto) : -1;
     const proyecto = fila > 0 ? String(h.getRange(fila, 1).getValue()) : proyectoLibre_(h, slug_(d.empresa));
-    const datos = datosLimpios_(d);
-    const html = plantillaSitio(datos);
+    // Diseño propio (archivos subidos) o página desde cero con la plantilla de Materia.
+    let datos, archivos;
+    if (d.modo === 'html') {
+      if (d.archivos && d.archivos.length) {
+        archivos = validarArchivos_(d.archivos);
+        guardarArchivosDrive_(proyecto, archivos);
+      } else {
+        archivos = leerArchivosDrive_(proyecto);
+      }
+      datos = { modo: 'html', empresa: String(d.empresa).trim().slice(0, 200), archivos: archivos.map(a => a.file).slice(0, 300) };
+    } else {
+      datos = datosLimpios_(d);
+      archivos = [{ file: 'index.html', data: Utilities.base64Encode(plantillaSitio(datos), Utilities.Charset.UTF_8), encoding: 'base64' }];
+    }
 
     // 1. Publicar en Vercel
-    const pub = publicarVercel_(proyecto, html);
+    const pub = publicarVercel_(proyecto, archivos);
     const ahora = new Date();
 
     // 2. Dominio propio (si ya está comprado/registrado en otro lado, se conecta; si no, queda pendiente)
@@ -263,13 +345,13 @@ function vercel_(metodo, ruta, cuerpo) {
   return j;
 }
 
-function publicarVercel_(proyecto, html) {
+function publicarVercel_(proyecto, archivos) {
   const dep = vercel_('post', '/v13/deployments?skipAutoDetectionConfirmation=1', {
     name: proyecto,
     project: proyecto,
     target: 'production',
     projectSettings: { framework: null },
-    files: [{ file: 'index.html', data: Utilities.base64Encode(html, Utilities.Charset.UTF_8), encoding: 'base64' }]
+    files: archivos
   });
 
   // Que la página sea pública (Vercel protege por defecto las vistas previas, no producción; se desactiva por si acaso).
