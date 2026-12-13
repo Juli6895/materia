@@ -61,10 +61,36 @@ function abrirNotasDe(id) {
   SpreadsheetApp.getUi().showModalDialog(t.evaluate().setWidth(1100).setHeight(780), 'Notas · ' + id);
 }
 
+// Hoja "Materia - Contactos". Desde la hoja se usa la activa; desde el panel de administración se abre por ID.
+const ID_HOJA = '1dAwOn4FuH9WEPISTqjQ435OEjxN9u0G32Qeh1lwkNvc';
+function libro() {
+  return SpreadsheetApp.getActive() || SpreadsheetApp.openById(ID_HOJA);
+}
+
+// Datos para el formulario de cliente (los usa la hoja y el panel de administración).
+function datosFormCliente(prefill, extra) {
+  return Object.assign({}, prefill || {},
+    { servicios: SERVICIOS, etapas: ETAPAS, constituida: CONSTITUIDA, tiempos: TIEMPOS, tiposProyecto: TIPOS_PROYECTO }, extra || {});
+}
+
+function datosPanel(id, extra) {
+  return Object.assign({ id: id, etapas: ETAPAS, pagos: PAGOS, tipos: TIPOS }, extra || {});
+}
+
+// Lee una fila de "Contactos" con las respuestas del formulario web.
+function prefillDeContacto(fila) {
+  const hoja = libro().getSheetByName('Contactos');
+  const v = hoja.getRange(fila, 1, 1, 17).getValues()[0];
+  return {
+    nombre: v[1], empresa: v[2], correo: v[3], idea: v[5], presupuesto: v[4], filaContacto: fila,
+    constituida: v[8], tiempo: v[9], objetoSocial: v[10], tipoProyecto: v[11], tieneWeb: v[12], web: v[13],
+    iniciado: v[14], avance: v[15] === '' || v[15] == null ? '' : Math.round(Number(v[15]) * 100), queTienen: v[16]
+  };
+}
+
 function abrirNuevoCliente(prefill) {
   const t = HtmlService.createTemplateFromFile('FormCliente');
-  t.datos = jsonSeguro(Object.assign({}, prefill || {},
-    { servicios: SERVICIOS, etapas: ETAPAS, constituida: CONSTITUIDA, tiempos: TIEMPOS, tiposProyecto: TIPOS_PROYECTO }));
+  t.datos = jsonSeguro(datosFormCliente(prefill));
   SpreadsheetApp.getUi().showModalDialog(t.evaluate().setWidth(600).setHeight(860), 'Nuevo cliente');
 }
 
@@ -76,8 +102,7 @@ function convertirContacto() {
     ui.alert('Ve a la pestaña "Contactos", haz clic en la fila de la persona y vuelve a elegir esta opción.');
     return;
   }
-  const v = hoja.getRange(fila, 1, 1, 8).getValues()[0]; // Fecha, Nombre, Empresa, Correo, Presupuesto, Idea, Aceptó, Estado
-  abrirNuevoCliente({ nombre: v[1], empresa: v[2], correo: v[3], idea: v[5], presupuesto: v[4], filaContacto: fila });
+  abrirNuevoCliente(prefillDeContacto(fila));
 }
 
 function abrirPanel() {
@@ -90,7 +115,7 @@ function abrirPanel() {
   }
   const id = hoja.getRange(fila, C['ID']).getValue();
   const t = HtmlService.createTemplateFromFile('Panel');
-  t.datos = jsonSeguro({ id: id, etapas: ETAPAS, pagos: PAGOS, tipos: TIPOS });
+  t.datos = jsonSeguro(datosPanel(id));
   ui.showSidebar(t.evaluate().setTitle('Cliente ' + id));
 }
 
@@ -121,7 +146,7 @@ function guardarCliente(d) {
     registrarBitacora(id, d.nombre, 'Nota interna', 'Alta del cliente' + (d.filaContacto ? ' desde el formulario web' : ''), '', d.proximoPaso || '');
 
     if (d.filaContacto) {
-      const contactos = SpreadsheetApp.getActive().getSheetByName('Contactos');
+      const contactos = libro().getSheetByName('Contactos');
       if (contactos) contactos.getRange(Number(d.filaContacto), 8).setValue('Cliente ' + id);
     }
     return { id: id, carpeta: carpeta.getUrl(), ficha: ficha.getUrl() };
@@ -301,10 +326,10 @@ function agregarNotaAFicha(url, s, proximo) {
 /* ---------------- Hojas ---------------- */
 
 function hojaClientes() {
-  const libro = SpreadsheetApp.getActive();
-  let h = libro.getSheetByName(HOJA_CLIENTES);
+  const lib = libro();
+  let h = lib.getSheetByName(HOJA_CLIENTES);
   if (h) { asegurarColumnas(h); return h; }
-  h = libro.insertSheet(HOJA_CLIENTES, 0);
+  h = lib.insertSheet(HOJA_CLIENTES, 0);
   encabezado(h, COLS_CLIENTES);
   formatoColumnasEmpresa(h);
   const lista = vals => SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(false).build();
@@ -344,10 +369,10 @@ function formatoColumnasEmpresa(h) {
 }
 
 function hojaBitacora() {
-  const libro = SpreadsheetApp.getActive();
-  let h = libro.getSheetByName(HOJA_BITACORA);
+  const lib = libro();
+  let h = lib.getSheetByName(HOJA_BITACORA);
   if (h) return h;
-  h = libro.insertSheet(HOJA_BITACORA);
+  h = lib.insertSheet(HOJA_BITACORA);
   encabezado(h, COLS_BITACORA);
   h.getRange(2, 1, 999).setNumberFormat('dd/MM/yyyy HH:mm');
   h.setColumnWidth(5, 360);

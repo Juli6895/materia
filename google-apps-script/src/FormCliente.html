@@ -61,7 +61,7 @@
     <div class="err" id="err"></div>
     <div class="actions">
       <button class="btn" id="guardar" type="submit">Crear cliente y carpeta →</button>
-      <button class="btn btn-ghost" type="button" onclick="google.script.host.close()">Cancelar</button>
+      <button class="btn btn-ghost" type="button" onclick="cerrar()">Cancelar</button>
     </div>
   </form>
 </div>
@@ -76,12 +76,16 @@
       <a class="btn btn-ghost" id="ok-carpeta" href="#">Abrir carpeta</a>
     </div>
   </div>
-  <p class="muted" style="margin-top:14px">Para llevar su proceso: en la pestaña <b>Clientes</b> haz clic en su fila y elige <b>✺ Materia → Panel del cliente seleccionado</b>.</p>
-  <div class="actions"><button class="btn btn-ghost" onclick="google.script.host.close()">Cerrar</button></div>
+  <p class="muted" style="margin-top:14px" id="ok-ayuda">Para llevar su proceso: en la pestaña <b>Clientes</b> haz clic en su fila y elige <b>✺ Materia → Panel del cliente seleccionado</b>.</p>
+  <div class="actions"><a class="btn" id="ok-panel" href="#" target="_top" style="display:none">Ir al panel del cliente →</a><button class="btn btn-ghost" onclick="cerrar()">Cerrar</button></div>
 </div>
 
 <script>
   const D = <?!= datos ?>;
+  // En la hoja es una ventana; en el panel de administración es una página.
+  const WEB = D.modo === 'web';
+  const cerrar = () => WEB ? (window.top.location.href = D.volver) : google.script.host.close();
+  if (WEB) document.body.classList.add('web');
   const f = document.getElementById('f');
   const opts = (sel, list) => list.forEach(v => sel.add(new Option(v, v)));
   opts(document.getElementById('servicio'), D.servicios);
@@ -105,6 +109,13 @@
   segmento('seg-tipo', D.tiposProyecto);
   segmento('seg-web', ['Sí', 'No']);
   segmento('seg-iniciado', ['Sí', 'No']);
+  // Respuestas que ya vienen del formulario web (al convertir un contacto en cliente)
+  ['constituida', 'tipoProyecto', 'tieneWeb', 'iniciado'].forEach(k => {
+    if (!D[k]) return;
+    valores[k] = D[k];
+    document.querySelectorAll('[data-name="' + k + '"] button').forEach(b => b.classList.toggle('on', b.textContent === D[k]));
+  });
+  ['tiempo', 'objetoSocial', 'web', 'queTienen', 'avance'].forEach(k => { if (D[k] != null && D[k] !== '') f[k].value = D[k]; });
   mostrar();
   const av = document.getElementById('avance');
   const pintarAvance = () => { document.getElementById('avance-txt').textContent = av.value + '%'; av.style.setProperty('--p', av.value + '%'); };
@@ -124,6 +135,10 @@
         document.getElementById('ok-titulo').textContent = r.id + ' · ' + (datos.empresa || datos.nombre);
         document.getElementById('ok-ficha').href = r.ficha;
         document.getElementById('ok-carpeta').href = r.carpeta;
+        if (WEB) {
+          document.getElementById('ok-ayuda').style.display = 'none';
+          const p = document.getElementById('ok-panel'); p.style.display = ''; p.href = D.volver + '?vista=panel&id=' + encodeURIComponent(r.id);
+        }
       })
       .withFailureHandler(x => {
         btn.disabled = false; btn.textContent = 'Crear cliente y carpeta →';

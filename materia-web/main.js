@@ -66,16 +66,64 @@
 
   // Contacto → envía a Google Sheets (si está configurado) o abre el correo
   const form = document.getElementById("contactForm");
+
+  // Preguntas que aparecen según la respuesta anterior
+  const condicionales = [...form.querySelectorAll("[data-si]")];
+  const actualizar = () => condicionales.forEach(el => {
+    const v = (form.querySelector(`input[name="${el.dataset.si}"]:checked`) || {}).value;
+    el.hidden = !(v === "Sí" || (el.dataset.tambien && v === el.dataset.tambien));
+  });
+  form.addEventListener("change", actualizar);
+  actualizar();
+  const avance = document.getElementById("avance");
+  const pintarAvance = () => { document.getElementById("avanceNum").textContent = avance.value + "%"; avance.style.setProperty("--p", avance.value + "%"); };
+  avance.addEventListener("input", pintarAvance);
+  pintarAvance();
+
+  // Solo se envían las respuestas de las preguntas visibles
+  const datosVisibles = () => {
+    const fd = new FormData(form);
+    condicionales.filter(el => el.hidden).forEach(el => el.querySelectorAll("[name]").forEach(i => fd.delete(i.name)));
+    return fd;
+  };
+
+  const resumenEmpresa = d => [
+    d.constituida && `Empresa constituida: ${d.constituida}${d.tiempo ? " (" + d.tiempo + ")" : ""}`,
+    d.objetoSocial && `Objeto social: ${d.objetoSocial}`,
+    d.tipoProyecto && `Tipo de proyecto: ${d.tipoProyecto}`,
+    d.tieneWeb && `Página web: ${d.tieneWeb}${d.web ? " — " + d.web : ""}`,
+    d.iniciado && `Algo iniciado: ${d.iniciado}${d.iniciado === "Sí" ? " (" + d.avance + "% de avance)" : ""}`,
+    d.queTienen && `Qué tenemos hoy: ${d.queTienen}`
+  ].filter(Boolean).join("\n");
+
   const openMail = d => {
-    const body = `Hola,\n\nSoy ${d.nombre}${d.empresa ? " de " + d.empresa : ""}.\n\nMi idea:\n${d.idea}\n\nPresupuesto aproximado: ${d.presupuesto}\nMi correo: ${d.correo}\n`;
+    const extra = resumenEmpresa(d);
+    const body = `Hola,\n\nSoy ${d.nombre}${d.empresa ? " de " + d.empresa : ""}.\n\nMi idea:\n${d.idea}\n\n${extra ? extra + "\n\n" : ""}Presupuesto aproximado: ${d.presupuesto}\nMi correo: ${d.correo}\n`;
     location.href = `mailto:${EMAIL}?subject=${encodeURIComponent("Nueva idea para materializar — " + d.nombre)}&body=${encodeURIComponent(body)}`;
   };
   const endpoint = (cfg.formEndpoint || "").trim();
+
+  // Conteo anónimo: una visita por sesión del navegador y si llegó a la sección de citas.
+  // No usa cookies ni envía datos personales.
+  const contar = evento => {
+    try {
+      const k = "materia-" + evento;
+      if (!endpoint || sessionStorage.getItem(k)) return;
+      sessionStorage.setItem(k, "1");
+      navigator.sendBeacon(endpoint, new URLSearchParams({ evento }));
+    } catch { /* sin conteo, el sitio sigue igual */ }
+  };
+  contar("visita");
+  const agendaSec = document.getElementById("agenda");
+  if (agendaSec) new IntersectionObserver((en, obs) => {
+    if (en.some(x => x.isIntersecting)) { contar("agenda"); obs.disconnect(); }
+  }, { threshold: .4 }).observe(agendaSec);
+
   if (endpoint) form.querySelector(".form-note").textContent = "Tu mensaje llega directo a nuestro equipo. Te respondemos en menos de 48 horas hábiles.";
 
   form.addEventListener("submit", async e => {
     e.preventDefault();
-    const fd = new FormData(form);
+    const fd = datosVisibles();
     const d = Object.fromEntries(fd);
     if (!endpoint) return openMail(d);
 

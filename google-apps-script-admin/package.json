@@ -1,0 +1,12 @@
+{
+  "name": "materia-admin",
+  "private": true,
+  "description": "Panel de administración de Materia (Google Apps Script, acceso solo para la dueña)",
+  "scripts": {
+    "sync": "node sync.js",
+    "subir": "node sync.js && clasp push --force"
+  },
+  "devDependencies": {
+    "@google/clasp": "3.4.1"
+  }
+}

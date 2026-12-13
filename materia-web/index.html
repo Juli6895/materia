@@ -200,6 +200,63 @@
       </label>
     </div>
     <label>Tu idea<textarea name="idea" id="contactIdea" rows="4" required></textarea></label>
+
+    <fieldset class="qs">
+      <legend>Cuéntanos un poco más <span>(opcional, nos ayuda a preparar la cita)</span></legend>
+
+      <div class="q">
+        <p class="q-t">¿Tu empresa está constituida?</p>
+        <div class="pills">
+          <label><input type="radio" name="constituida" value="Sí"><span>Sí</span></label>
+          <label><input type="radio" name="constituida" value="No"><span>No</span></label>
+          <label><input type="radio" name="constituida" value="En proceso"><span>En proceso</span></label>
+        </div>
+      </div>
+      <div class="row">
+        <div data-si="constituida">
+          <label>¿Hace cuánto?
+            <select name="tiempo">
+              <option value="">Elige…</option><option>Menos de 1 año</option><option>1 a 3 años</option><option>3 a 5 años</option><option>5 a 10 años</option><option>Más de 10 años</option>
+            </select>
+          </label>
+        </div>
+        <div data-si="constituida" data-tambien="En proceso">
+          <label>Objeto social principal<input name="objetoSocial" placeholder="¿A qué se dedica la empresa?" /></label>
+        </div>
+      </div>
+
+      <div class="q">
+        <p class="q-t">¿Qué quieres materializar?</p>
+        <div class="pills pills-col">
+          <label><input type="radio" name="tipoProyecto" value="Idea nueva (aún sin empresa)"><span>Una idea nueva (aún sin empresa)</span></label>
+          <label><input type="radio" name="tipoProyecto" value="Negocio nuevo para una empresa ya creada"><span>Un negocio nuevo para mi empresa ya creada</span></label>
+          <label><input type="radio" name="tipoProyecto" value="Producto nuevo para un negocio y empresa ya creados"><span>Un producto nuevo para mi negocio ya creado</span></label>
+        </div>
+      </div>
+
+      <div class="q">
+        <p class="q-t">¿Tienen página web?</p>
+        <div class="pills">
+          <label><input type="radio" name="tieneWeb" value="Sí"><span>Sí</span></label>
+          <label><input type="radio" name="tieneWeb" value="No"><span>No</span></label>
+        </div>
+      </div>
+      <div data-si="tieneWeb"><label>Dirección de la página<input name="web" placeholder="https://" /></label></div>
+
+      <div class="q">
+        <p class="q-t">¿Ya tienen algo iniciado de lo que quieren?</p>
+        <div class="pills">
+          <label><input type="radio" name="iniciado" value="Sí"><span>Sí</span></label>
+          <label><input type="radio" name="iniciado" value="No"><span>No, empezamos de cero</span></label>
+        </div>
+      </div>
+      <div data-si="iniciado">
+        <label>¿Cuánto llevan? <b class="avance-num" id="avanceNum">0%</b></label>
+        <input type="range" name="avance" id="avance" class="range" min="0" max="100" step="5" value="0" />
+        <label>¿Qué tienen hoy?<textarea name="queTienen" rows="2" placeholder="Ej: logo, Instagram, un prototipo, clientes piloto…"></textarea></label>
+      </div>
+    </fieldset>
+
     <input type="text" name="sitio_web" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
     <div class="reserve-note">
       <span class="reserve-icon">🔒</span>
@@ -219,6 +276,7 @@
     <a href="mailto:contacto@lakaja.co">contacto@lakaja.co</a>
     <a href="terminos.html">Términos y confidencialidad</a>
     <a href="marca.html">Manual de marca</a>
+    <a href="https://script.google.com/macros/s/AKfycbxJkmzcJGq8abWOuh7WnbBqV2q5ol8RnEbCDXKm1RXOf7XmFGqlYobp9QejKBzw2tkz6A/exec" class="admin-link" target="_blank" rel="noopener" title="Solo para el equipo de Materia">🔒 Admin</a>
     <p>© <span id="year"></span> Materia por Lakaja Tech S.A.S. · NIT 901.950.742-0</p>
   </div>
 </footer>

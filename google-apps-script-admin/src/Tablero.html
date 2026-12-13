@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<?!= HtmlService.createHtmlOutputFromFile('Estilos').getContent(); ?>
+<style>
+  body { max-width: 1180px; margin: 0 auto; padding: 28px 22px 70px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  header h1 { font-size: clamp(34px, 5vw, 54px); }
+  .logo { display: flex; align-items: center; gap: 8px; font: 600 22px Fraunces, serif; margin-bottom: 14px; }
+  .logo svg { width: 28px; height: 28px; }
+  .periodo { display: flex; gap: 6px; }
+  .periodo button { font: 500 13px "Space Grotesk"; padding: 7px 13px; border-radius: 999px; border: 1.5px solid var(--tinta); background: #fff; cursor: pointer; }
+  .periodo button.on { background: var(--tinta); color: var(--papel); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .kpi { background: #fff; border-radius: 18px; padding: 18px; border: 1px solid rgba(18,17,16,.08); position: relative; overflow: hidden; }
+  .kpi::after { content: ""; position: absolute; width: 40px; height: 40px; border-radius: 50%; right: -16px; top: -16px; background: var(--c, var(--brote)); }
+  .kpi .eyebrow { padding-right: 18px; }
+  .kpi .n { font: 600 42px/1 Fraunces, serif; letter-spacing: -.03em; margin: 8px 0 4px; }
+  .kpi .s { font-size: 13px; color: var(--gris); }
+  .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; margin-top: 14px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .box { background: #fff; border-radius: 18px; padding: 20px; border: 1px solid rgba(18,17,16,.08); }
+  .box h2 { margin-top: 0; }
+  .chart { display: flex; align-items: flex-end; gap: 3px; height: 150px; padding-top: 10px; }
+  .chart div { flex: 1; background: var(--lavanda); border-radius: 4px 4px 0 0; min-height: 2px; position: relative; }
+  .chart div span { position: absolute; bottom: 0; left: 0; right: 0; background: var(--chispa); border-radius: 4px 4px 0 0; }
+  .chart-x { display: flex; justify-content: space-between; font: 11px "JetBrains Mono"; color: var(--gris); margin-top: 6px; }
+  .leyenda { display: flex; gap: 14px; font-size: 12px; color: var(--gris); margin-top: 8px; }
+  .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .embudo .paso { display: grid; grid-template-columns: 130px 1fr 46px; align-items: center; gap: 10px; margin: 10px 0; font-size: 14px; }
+  .embudo .bar { height: 26px; border-radius: 8px; background: var(--papel); overflow: hidden; }
+  .embudo .bar span { display: block; height: 100%; border-radius: 8px; }
+  .embudo b { text-align: right; font: 600 18px Fraunces, serif; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font: 11px "JetBrains Mono"; text-transform: uppercase; color: var(--gris); padding: 8px 6px; border-bottom: 1px solid #e6dfd2; }
+  td { padding: 10px 6px; border-bottom: 1px solid #f0eadf; vertical-align: top; }
+  td a { color: var(--chispa); font-weight: 600; text-decoration: none; }
+  .tag { font: 11px "JetBrains Mono"; padding: 3px 8px; border-radius: 999px; background: var(--papel); white-space: nowrap; }
+  .tag.nuevo { background: var(--brote); }
+  .vencido { color: #c2410c; font-weight: 600; }
+  .vacio { color: var(--gris); font-size: 14px; padding: 10px 0; }
+  .etapas { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .etapas div { background: var(--papel); border-radius: 12px; padding: 10px; }
+  .etapas b { font: 600 26px Fraunces, serif; display: block; }
+  .etapas span { font-size: 12px; color: var(--gris); }
+  #cargando { padding: 60px 0; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="logo"><svg viewBox="0 0 40 40"><circle cx="13" cy="20" r="9" fill="#FF5A1F"/><rect x="22" y="11" width="18" height="18" rx="2" fill="#121110"/></svg>materia</div>
+    <p class="eyebrow" style="margin:0 0 6px">Panel de administración · <span id="act"></span></p>
+    <h1>Hola, <em>así va Materia.</em></h1>
+  </div>
+  <div style="display:grid;gap:10px;justify-items:end">
+    <div class="actions" style="margin:0">
+      <a class="btn" id="nuevo">+ Nuevo cliente</a>
+      <a class="btn btn-ghost" id="hoja" target="_blank">Abrir hoja</a>
+      <a class="btn btn-ghost" id="carpeta" target="_blank">Carpetas</a>
+      <a class="btn btn-ghost" href="https://materia-roan.vercel.app" target="_blank">Ver sitio</a>
+    </div>
+    <div class="periodo" id="periodo">
+      <button data-d="7">7 días</button><button data-d="30" class="on">30 días</button><button data-d="90">90 días</button>
+    </div>
+  </div>
+</header>
+
+<p id="cargando" class="eyebrow">Cargando cifras…</p>
+<div class="err" id="err"></div>
+
+<div id="tablero" style="display:none">
+  <section class="kpis">
+    <div class="kpi" style="--c:var(--lavanda)"><p class="eyebrow" style="margin:0">Visitas</p><div class="n" id="k-visitas"></div><div class="s" id="k-visitas-s"></div></div>
+    <div class="kpi" style="--c:var(--lavanda)"><p class="eyebrow" style="margin:0">Vieron la agenda</p><div class="n" id="k-agenda"></div><div class="s">llegaron a la sección de citas</div></div>
+    <div class="kpi" style="--c:var(--chispa)"><p class="eyebrow" style="margin:0">Citas agendadas</p><div class="n" id="k-citas"></div><div class="s" id="k-citas-s"></div></div>
+    <div class="kpi" style="--c:var(--chispa)"><p class="eyebrow" style="margin:0">Contactos</p><div class="n" id="k-contactos"></div><div class="s" id="k-contactos-s"></div></div>
+    <div class="kpi"><p class="eyebrow" style="margin:0">Clientes activos</p><div class="n" id="k-activos"></div><div class="s" id="k-activos-s"></div></div>
+    <div class="kpi"><p class="eyebrow" style="margin:0">Propuestas</p><div class="n" id="k-valor" style="font-size:30px"></div><div class="s">valor total registrado</div></div>
+  </section>
+
+  <section class="grid">
+    <div class="box">
+      <h2>Visitas por día</h2>
+      <div class="chart" id="chart"></div>
+      <div class="chart-x"><span id="x0"></span><span id="x1"></span></div>
+      <div class="leyenda"><span><i style="background:var(--lavanda)"></i>Visitas</span><span><i style="background:var(--chispa)"></i>Vieron la agenda</span></div>
+    </div>
+    <div class="box embudo">
+      <h2>Embudo del periodo</h2>
+      <div id="embudo"></div>
+      <p class="muted" style="margin-top:12px">De cada visita hasta un cliente nuevo.</p>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="box">
+      <h2>Próximos pasos</h2>
+      <table><thead><tr><th>Cliente</th><th>Próximo paso</th><th>Fecha</th><th></th></tr></thead><tbody id="pendientes"></tbody></table>
+    </div>
+    <div class="box">
+      <h2>Próximas citas</h2>
+      <table><tbody id="citas"></tbody></table>
+    </div>
+  </section>
+
+  <section class="box" style="margin-top:14px">
+    <h2>Clientes por etapa</h2>
+    <div class="etapas" id="etapas"></div>
+  </section>
+
+  <section class="box" style="margin-top:14px">
+    <h2>Contactos recientes del sitio</h2>
+    <table><thead><tr><th>Fecha</th><th>Persona</th><th>Idea</th><th>Estado</th><th></th></tr></thead><tbody id="recientes"></tbody></table>
+  </section>
+</div>
+
+<script>
+  const D = <?!= datos ?>;
+  const $ = id => document.getElementById(id);
+  $('nuevo').href = D.url + '?vista=nuevo';
+  $('hoja').href = D.hoja; $('carpeta').href = D.carpeta;
+  const num = n => Number(n || 0).toLocaleString('es-CO');
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+  const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
+  const link = (txt, href) => { const a = el('a', txt); a.href = href; return a; };
+  const fila = (tbody, celdas) => { const tr = el('tr'); celdas.forEach(c => { const td = el('td'); if (c instanceof Node) td.appendChild(c); else td.textContent = c == null ? '' : c; tr.appendChild(td); }); tbody.appendChild(tr); };
+  const vacio = (tbody, txt, cols) => { const tr = el('tr'); const td = el('td', txt, 'vacio'); td.colSpan = cols; tr.appendChild(td); tbody.appendChild(tr); };
+
+  function pintar(d) {
+    $('cargando').style.display = 'none'; $('tablero').style.display = 'block';
+    $('act').textContent = 'actualizado ' + d.actualizado;
+    $('k-visitas').textContent = num(d.visitas); $('k-visitas-s').textContent = num(d.visitasTotal) + ' desde el inicio';
+    $('k-agenda').textContent = num(d.vieronAgenda);
+    $('k-citas').textContent = num(d.citas); $('k-citas-s').textContent = d.citasError ? d.citasError : d.proximasCitas.length + ' próximas';
+    $('k-contactos').textContent = num(d.contactos); $('k-contactos-s').textContent = d.sinGestionar + ' sin gestionar · ' + num(d.contactosTotal) + ' en total';
+    $('k-activos').textContent = num(d.activos); $('k-activos-s').textContent = d.nuevosClientes + ' nuevos · ' + d.ganados + ' ganados';
+    $('k-valor').textContent = '$ ' + num(d.valorPropuestas);
+
+    // Gráfica
+    const max = Math.max(1, ...d.serie.map(s => s.visitas));
+    const ch = $('chart'); ch.innerHTML = '';
+    d.serie.forEach(s => {
+      const b = el('div'); b.style.height = (s.visitas / max * 100) + '%'; b.title = s.dia + ': ' + s.visitas + ' visitas, ' + s.agenda + ' vieron la agenda';
+      const a = el('span'); a.style.height = s.visitas ? (s.agenda / s.visitas * 100) + '%' : '0'; b.appendChild(a); ch.appendChild(b);
+    });
+    $('x0').textContent = d.serie[0].dia; $('x1').textContent = d.serie[d.serie.length - 1].dia;
+
+    // Embudo
+    const pasos = [['Visitas', d.visitas, 'var(--lavanda)'], ['Vieron la agenda', d.vieronAgenda, 'var(--lavanda)'],
+      ['Citas agendadas', d.citas, 'var(--chispa)'], ['Contactos', d.contactos, 'var(--chispa)'], ['Clientes nuevos', d.nuevosClientes, 'var(--brote)']];
+    const top = Math.max(1, ...pasos.map(p => p[1]));
+    const em = $('embudo'); em.innerHTML = '';
+    pasos.forEach(([t, n, c], i) => {
+      const p = el('div', null, 'paso'); p.appendChild(el('span', t));
+      const bar = el('div', null, 'bar'); const s = el('span'); s.style.width = Math.max(2, n / top * 100) + '%'; s.style.background = c; bar.appendChild(s); p.appendChild(bar);
+      const b = el('b', num(n)); if (i > 0) b.title = pct(n, pasos[0][1]) + ' de las visitas'; p.appendChild(b); em.appendChild(p);
+    });
+
+    // Próximos pasos
+    const tp = $('pendientes'); tp.innerHTML = '';
+    if (!d.pendientes.length) vacio(tp, 'Aún no hay clientes activos.', 4);
+    d.pendientes.forEach(c => fila(tp, [c.id + ' · ' + c.nombre, c.paso, el('span', c.fecha || '—', c.vencido ? 'vencido' : ''), link('Abrir →', D.url + '?vista=panel&id=' + encodeURIComponent(c.id))]));
+
+    // Citas
+    const tc = $('citas'); tc.innerHTML = '';
+    if (d.citasError) vacio(tc, d.citasError, 2);
+    else if (!d.proximasCitas.length) vacio(tc, 'No hay citas próximas.', 2);
+    d.proximasCitas.forEach(c => fila(tc, [el('span', c.fecha, 'tag'), c.con || c.titulo]));
+
+    // Etapas
+    const et = $('etapas'); et.innerHTML = '';
+    d.etapas.forEach(e => { const x = el('div'); x.appendChild(el('b', e.n)); x.appendChild(el('span', e.etapa)); et.appendChild(x); });
+
+    // Contactos recientes
+    const tr = $('recientes'); tr.innerHTML = '';
+    if (!d.recientes.length) vacio(tr, 'Aún no han llegado contactos desde el sitio.', 5);
+    d.recientes.forEach(c => fila(tr, [c.fecha, (c.empresa ? c.empresa + ' · ' : '') + c.nombre, c.idea, el('span', c.estado, 'tag' + (c.estado === 'Nuevo' ? ' nuevo' : '')),
+      c.estado === 'Nuevo' ? link('Hacer cliente →', D.url + '?vista=nuevo&fila=' + c.fila) : '']));
+  }
+
+  function cargar(dias) {
+    $('err').style.display = 'none';
+    google.script.run.withSuccessHandler(pintar)
+      .withFailureHandler(x => { $('cargando').style.display = 'none'; $('err').textContent = 'No se pudieron cargar las cifras: ' + x.message; $('err').style.display = 'block'; })
+      .datosAdmin(dias);
+  }
+  $('periodo').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    [...$('periodo').children].forEach(x => x.classList.toggle('on', x === b)); cargar(b.dataset.d);
+  });
+  cargar(30);
+</script>
+</body>
+</html>

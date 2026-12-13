@@ -5,6 +5,7 @@
 <?!= HtmlService.createHtmlOutputFromFile('Estilos').getContent(); ?>
 </head>
 <body>
+<a id="volver" class="eyebrow" target="_top" style="display:none;text-decoration:none">← Volver al panel de administración</a>
 <p class="eyebrow" id="cargando">Cargando cliente…</p>
 
 <div id="panel" style="display:none">
@@ -53,6 +54,13 @@
   const D = <?!= datos ?>;
   const $ = id => document.getElementById(id);
   const opts = (sel, list) => list.forEach(v => sel.add(new Option(v, v)));
+  // En el panel de administración (página web) no hay ventanas de la hoja: se escribe aquí mismo.
+  if (D.modo === 'web') {
+    document.body.classList.add('web');
+    $('volver').href = D.volver; $('volver').style.display = 'block';
+    $('grande').style.display = 'none'; $('grande').nextElementSibling.style.display = 'none';
+    $('resumen').style.minHeight = '320px';
+  }
   opts($('etapa'), D.etapas); opts($('pago'), D.pagos); opts($('tipo'), D.tipos);
 
   function pintar(c) {

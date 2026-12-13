@@ -201,3 +201,26 @@ input:focus, textarea:focus, select:focus { border-color: var(--chispa); }
 .sent .orb { width: 70px; height: 70px; }
 .sent h3 { font-family: var(--serif); font-size: clamp(28px, 4vw, 40px); font-weight: 600; letter-spacing: -.02em; }
 button[disabled] { opacity: .6; cursor: wait; }
+
+/* PREGUNTAS DE EMPRESA Y PROYECTO */
+.qs { border: 1.5px solid rgba(18,17,16,.15); border-radius: var(--r); padding: 26px; display: grid; gap: 22px; background: rgba(255,255,255,.45); }
+.qs legend { font-family: var(--serif); font-size: 24px; padding: 0 8px; }
+.qs legend span { font-family: var(--mono); font-size: 12px; color: var(--gris); }
+.q-t { font-weight: 500; margin-bottom: 10px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pills label { display: block; text-transform: none; letter-spacing: 0; font-family: var(--sans); color: var(--tinta); cursor: pointer; }
+.pills input { position: absolute; opacity: 0; pointer-events: none; }
+.pills span { display: inline-block; padding: 10px 18px; border-radius: 999px; border: 1.5px solid var(--tinta); font-size: 15px; transition: background .2s, color .2s; }
+.pills input:checked + span { background: var(--tinta); color: var(--papel); }
+.pills input:focus-visible + span { outline: 2px solid var(--chispa); outline-offset: 2px; }
+.pills label:hover span { background: var(--brote); }
+.pills input:checked + span:hover { background: var(--tinta); }
+.pills-col { flex-direction: column; align-items: stretch; }
+.pills-col span { display: block; border-radius: 14px; }
+[hidden] { display: none !important; }
+.avance-num { font-family: var(--serif); font-size: 22px; color: var(--chispa); margin-left: 6px; }
+.range { -webkit-appearance: none; appearance: none; width: 100%; height: 10px; padding: 0; border: 0; border-radius: 999px; background: linear-gradient(90deg, var(--chispa) var(--p, 0%), #ddd5c6 var(--p, 0%)); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: var(--tinta); cursor: pointer; }
+.range::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--tinta); cursor: pointer; }
+.admin-link { border: 1px solid rgba(244,239,230,.35); border-radius: 999px; padding: 3px 12px; text-decoration: none; }
+.admin-link:hover { background: var(--papel); color: var(--tinta) !important; }

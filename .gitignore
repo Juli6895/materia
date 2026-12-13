@@ -9,3 +9,9 @@ node_modules/
 
 # Configuración local del editor
 .claude/
+
+# Copias del código compartido (se generan con `npm run sync` en google-apps-script-admin)
+google-apps-script-admin/src/Clientes.gs
+google-apps-script-admin/src/Estilos.html
+google-apps-script-admin/src/FormCliente.html
+google-apps-script-admin/src/Panel.html
