@@ -22,6 +22,9 @@ function doGet(e) {
     t = HtmlService.createTemplateFromFile('FormCliente');
     const prefill = p.fila ? prefillDeContacto(Number(p.fila)) : {};
     t.datos = jsonSeguro(datosFormCliente(prefill, { modo: 'web', volver: url }));
+  } else if (p.vista === 'sitios') {
+    t = HtmlService.createTemplateFromFile('GeneradorWeb');
+    t.datos = jsonSeguro({ volver: url, dominio: p.dominio || '' });
   } else if (p.vista === 'panel' && p.id) {
     t = HtmlService.createTemplateFromFile('Panel');
     t.datos = jsonSeguro(datosPanel(String(p.id), { modo: 'web', volver: url }));

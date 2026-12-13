@@ -57,6 +57,7 @@
   <div style="display:grid;gap:10px;justify-items:end">
     <div class="actions" style="margin:0">
       <a class="btn" id="nuevo">+ Nuevo cliente</a>
+      <a class="btn" id="sitios">🌐 Generar web</a>
       <a class="btn btn-ghost" id="hoja" target="_blank">Abrir hoja</a>
       <a class="btn btn-ghost" id="carpeta" target="_blank">Carpetas</a>
       <a class="btn btn-ghost" href="https://materia-roan.vercel.app" target="_blank">Ver sitio</a>
@@ -120,6 +121,7 @@
   const D = <?!= datos ?>;
   const $ = id => document.getElementById(id);
   $('nuevo').href = D.url + '?vista=nuevo';
+  $('sitios').href = D.url + '?vista=sitios';
   $('hoja').href = D.hoja; $('carpeta').href = D.carpeta;
   const num = n => Number(n || 0).toLocaleString('es-CO');
   const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';

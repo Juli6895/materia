@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<?!= HtmlService.createHtmlOutputFromFile('Estilos').getContent(); ?>
+<style>
+  body { max-width: 1180px; margin: 0 auto; padding: 28px 22px 70px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  header h1 { font-size: clamp(30px, 4.5vw, 48px); }
+  .tabs { display: flex; gap: 6px; margin: 8px 0 18px; flex-wrap: wrap; }
+  .tabs button { font: 500 14px "Space Grotesk"; padding: 9px 16px; border-radius: 999px; border: 1.5px solid var(--tinta); background: #fff; cursor: pointer; }
+  .tabs button.on { background: var(--tinta); color: var(--papel); }
+  .box { background: #fff; border-radius: 18px; padding: 22px; border: 1px solid rgba(18,17,16,.08); margin-bottom: 14px; }
+  .box h2 { margin-top: 0; }
+  .lay { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  @media (max-width: 960px) { .lay { grid-template-columns: 1fr; } }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .colores { display: flex; gap: 10px; }
+  .colores input[type=color] { width: 56px; height: 42px; padding: 3px; }
+  .check { display: flex; gap: 10px; align-items: center; font-size: 15px; margin: 12px 0; text-transform: none; letter-spacing: 0; font-family: "Space Grotesk"; color: var(--tinta); }
+  .check input { width: auto; }
+  iframe { width: 100%; height: 720px; border: 1px solid #e6dfd2; border-radius: 14px; background: #fff; }
+  .preview-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font: 11px "JetBrains Mono"; text-transform: uppercase; color: var(--gris); padding: 8px 6px; border-bottom: 1px solid #e6dfd2; }
+  td { padding: 10px 6px; border-bottom: 1px solid #f0eadf; vertical-align: top; }
+  td a, .link { color: var(--chispa); font-weight: 600; text-decoration: none; cursor: pointer; background: none; border: 0; padding: 0; font: 600 14px "Space Grotesk"; }
+  .tag { font: 11px "JetBrains Mono"; padding: 3px 8px; border-radius: 999px; background: var(--papel); white-space: nowrap; }
+  .tag.Pagado { background: var(--brote); }
+  .tag.Enviado { background: var(--lavanda); }
+  .dns { font: 13px "JetBrains Mono"; background: var(--papel); border-radius: 10px; padding: 10px; margin-top: 8px; overflow-x: auto; }
+  .dns td { border: 0; padding: 3px 8px; }
+  .aviso { background: var(--papel); border-radius: 12px; padding: 12px 14px; font-size: 14px; margin-top: 10px; }
+  .oculto { display: none; }
+  .ok a { color: var(--tinta); font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <p class="eyebrow" style="margin:0 0 6px"><a href="#" id="volver" style="color:inherit">← Panel</a> · Generador de páginas</p>
+    <h1>Crea una web <em>en minutos.</em></h1>
+  </div>
+</header>
+
+<div class="tabs" id="tabs">
+  <button data-t="crear" class="on">Crear o actualizar</button>
+  <button data-t="lista">Páginas creadas</button>
+  <button data-t="config">Configuración</button>
+</div>
+
+<div class="err" id="err"></div>
+
+<!-- ============ CREAR / ACTUALIZAR ============ -->
+<div id="t-crear">
+  <div class="box">
+    <h2>1 · ¿La empresa ya tiene página con nosotros?</h2>
+    <div class="seg" id="modo">
+      <button data-m="nueva" class="on">Empresa nueva</button>
+      <button data-m="existe">Ya existe: buscar por dominio</button>
+    </div>
+    <div id="m-nueva" style="margin-top:12px">
+      <label>Llenar con un cliente de la hoja (opcional)</label>
+      <select id="cliente"><option value="">— Sin cliente / datos nuevos —</option></select>
+    </div>
+    <div id="m-existe" class="oculto" style="margin-top:12px">
+      <label>Dominio de la empresa</label>
+      <div style="display:flex;gap:8px"><input id="buscar" placeholder="miempresa.com o miempresa.vercel.app"><button class="btn" id="btn-buscar">Buscar</button></div>
+      <div id="res-buscar"></div>
+    </div>
+  </div>
+
+  <div class="lay">
+    <div>
+      <div class="box">
+        <h2>2 · Información de la empresa</h2>
+        <p class="muted" id="editando"></p>
+        <label>Nombre de la empresa *</label><input id="empresa">
+        <label>Frase principal (eslogan)</label><input id="eslogan" placeholder="Ej: Café de origen tostado en casa">
+        <label>¿Quiénes son? (descripción)</label><textarea id="descripcion" rows="4"></textarea>
+        <label>Servicios o productos — uno por línea, "Nombre: detalle"</label>
+        <textarea id="servicios" rows="5" placeholder="Domicilios: entregamos en toda la ciudad&#10;Asesoría: te ayudamos a elegir"></textarea>
+        <div class="row"><div><label>WhatsApp</label><input id="whatsapp" placeholder="3001234567"></div><div><label>Teléfono</label><input id="telefono"></div></div>
+        <div class="row"><div><label>Correo de la empresa</label><input id="correo" type="email"></div><div><label>Horario</label><input id="horario" placeholder="Lun a Sáb 8am–6pm"></div></div>
+        <div class="row"><div><label>Dirección</label><input id="direccion"></div><div><label>Ciudad</label><input id="ciudad"></div></div>
+        <div class="row3"><div><label>Instagram</label><input id="instagram" placeholder="@usuario"></div><div><label>Facebook</label><input id="facebook"></div><div><label>TikTok</label><input id="tiktok"></div></div>
+        <label>Logo (enlace https a la imagen)</label><input id="logo" placeholder="https://…/logo.png">
+        <label>Foto de portada (enlace https)</label><input id="imagen" placeholder="https://…/foto.jpg">
+        <label>Colores de marca (principal y acento)</label>
+        <div class="colores"><input type="color" id="color" value="#1f4fff"><input type="color" id="color2" value="#ffb020"></div>
+      </div>
+
+      <div class="box">
+        <h2>3 · Dominio</h2>
+        <p class="muted">La página siempre se publica gratis en <b>nombre.vercel.app</b>. Si la empresa quiere su propio dominio, escríbelo aquí.</p>
+        <label>Dominio propio (opcional)</label>
+        <div style="display:flex;gap:8px"><input id="dominio" placeholder="miempresa.com"><button class="btn btn-ghost" id="btn-precio">Consultar precio</button></div>
+        <div id="res-precio"></div>
+        <label class="check"><input type="checkbox" id="yaEsDelCliente"> El cliente ya compró este dominio (conectarlo ahora)</label>
+        <p class="muted" id="nota-dominio">Si no lo tiene, queda "Pendiente de compra" y se compra solo cuando el cliente pague (si cuesta hasta tu tope y no es premium).</p>
+      </div>
+
+      <div class="box">
+        <h2>4 · Cobro</h2>
+        <label class="check"><input type="checkbox" id="cobrar" checked> Crear link de pago en Bold y enviarlo por correo (al cliente, con copia a ti)</label>
+        <div id="campos-cobro">
+          <div class="row"><div><label>Valor a cobrar (COP)</label><input id="valor" inputmode="numeric" placeholder="350000"></div>
+            <div><label>Correo del cliente</label><input id="correoCliente" type="email"></div></div>
+          <label>Descripción del cobro</label><input id="descripcionPago" maxlength="100" placeholder="Página web + dominio 1 año">
+          <label>Mensaje para el cliente (opcional)</label><textarea id="mensaje" rows="3"></textarea>
+        </div>
+        <div class="actions">
+          <button class="btn" id="btn-publicar">Publicar página</button>
+          <button class="btn btn-ghost" id="btn-preview">Vista previa</button>
+          <button class="btn btn-ghost" id="btn-limpiar">Empezar de cero</button>
+        </div>
+        <div id="resultado" style="margin-top:14px"></div>
+      </div>
+    </div>
+
+    <div class="box" style="position:sticky;top:14px">
+      <div class="preview-head"><h2 style="margin:0">Vista previa</h2><span class="muted">se actualiza al escribir</span></div>
+      <iframe id="preview" sandbox="allow-same-origin"></iframe>
+    </div>
+  </div>
+</div>
+
+<!-- ============ LISTA ============ -->
+<div id="t-lista" class="oculto">
+  <div class="box">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <h2 style="margin:0">Páginas creadas</h2>
+      <div class="actions" style="margin:0">
+        <button class="btn btn-ghost" id="btn-revisar">Revisar pagos en Bold</button>
+        <button class="btn btn-ghost" id="btn-auto">Revisar pagos cada hora</button>
+      </div>
+    </div>
+    <table style="margin-top:12px"><thead><tr><th>Empresa</th><th>Página</th><th>Dominio</th><th>Pago</th><th>Publicada</th><th></th></tr></thead><tbody id="sitios"></tbody></table>
+    <div id="res-lista"></div>
+  </div>
+</div>
+
+<!-- ============ CONFIGURACIÓN ============ -->
+<div id="t-config" class="oculto">
+  <div class="box">
+    <h2>Llaves de conexión</h2>
+    <p class="muted">Se guardan en las propiedades privadas del script. Por seguridad no se vuelven a mostrar: deja el campo vacío para conservar la que ya está.</p>
+    <label>Token de Vercel <span id="st-vercel" class="tag"></span></label>
+    <input id="cfg-vercel" type="password" placeholder="vercel.com → Account Settings → Tokens">
+    <label>ID del equipo de Vercel (solo si usas un equipo)</label>
+    <input id="cfg-team" placeholder="team_…">
+    <label>Llave de identidad de Bold <span id="st-bold" class="tag"></span></label>
+    <input id="cfg-bold" type="password" placeholder="Panel de Bold → Integraciones → Llaves (de producción o de pruebas)">
+
+    <h2>Titular de los dominios que compres</h2>
+    <p class="muted">Vercel exige estos datos para registrar un dominio. Normalmente son los de Lakaja Tech.</p>
+    <div class="row"><div><label>Nombre</label><input id="ct-firstName"></div><div><label>Apellido</label><input id="ct-lastName"></div></div>
+    <div class="row"><div><label>Empresa</label><input id="ct-companyName"></div><div><label>Correo</label><input id="ct-email" type="email"></div></div>
+    <div class="row"><div><label>Teléfono (formato +57.3001234567)</label><input id="ct-phone"></div><div><label>Dirección</label><input id="ct-address1"></div></div>
+    <div class="row3"><div><label>Ciudad</label><input id="ct-city"></div><div><label>Departamento</label><input id="ct-state"></div><div><label>Código postal</label><input id="ct-zip"></div></div>
+    <label>País (código de 2 letras)</label><input id="ct-country" value="CO" maxlength="2">
+
+    <h2>Compra automática de dominios</h2>
+    <label class="check"><input type="checkbox" id="cfg-auto" checked> Comprar el dominio automáticamente cuando Bold confirme el pago</label>
+    <label>Tope por dominio (US$, primer año)</label><input id="cfg-tope" type="number" min="1" step="1" value="20" style="max-width:160px">
+    <p class="muted">Si el dominio cuesta más, es premium o ya no está disponible, no se compra y te llega un correo para que decidas. Activa también "Revisar pagos cada hora" en Páginas creadas.</p>
+    <div class="actions"><button class="btn" id="btn-config">Guardar configuración</button></div>
+    <div id="res-config"></div>
+  </div>
+</div>
+
+<script>
+  const D = <?!= datos ?>;
+  const $ = id => document.getElementById(id);
+  const CAMPOS = ['empresa','eslogan','descripcion','servicios','whatsapp','telefono','correo','horario','direccion','ciudad','instagram','facebook','tiktok','logo','imagen','color','color2'];
+  const CONTACTO = ['firstName','lastName','companyName','email','phone','address1','city','state','zip','country'];
+  let estado = { proyecto: '', idCliente: '', clientes: [], sitios: [], config: {} };
+  $('volver').href = D.volver;
+
+  const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
+  const num = n => Number(n || 0).toLocaleString('es-CO');
+  function error(msg) { const e = $('err'); e.textContent = msg; e.style.display = msg ? 'block' : 'none'; if (msg) window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function llamar(fn, args, ok, boton) {
+    error('');
+    if (boton) { boton.disabled = true; boton.dataset.t = boton.textContent; boton.textContent = 'Trabajando…'; }
+    const fin = () => { if (boton) { boton.disabled = false; boton.textContent = boton.dataset.t; } };
+    google.script.run.withSuccessHandler(r => { fin(); ok(r); }).withFailureHandler(x => { fin(); error(x.message || String(x)); })[fn](...args);
+  }
+
+  /* ---------- pestañas ---------- */
+  $('tabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b));
+    ['crear','lista','config'].forEach(t => $('t-' + t).classList.toggle('oculto', t !== b.dataset.t));
+  });
+  function irA(t) { $('tabs').querySelector('[data-t="' + t + '"]').click(); }
+
+  /* ---------- modo nueva / existe ---------- */
+  $('modo').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    [...$('modo').children].forEach(x => x.classList.toggle('on', x === b));
+    $('m-nueva').classList.toggle('oculto', b.dataset.m !== 'nueva');
+    $('m-existe').classList.toggle('oculto', b.dataset.m !== 'existe');
+    if (b.dataset.m === 'nueva') limpiar();
+    else $('buscar').focus();
+  });
+
+  function datos() {
+    const d = {}; CAMPOS.forEach(k => d[k] = $(k).value);
+    return d;
+  }
+  function llenar(d) { CAMPOS.forEach(k => { if (d[k] != null && d[k] !== '') $(k).value = d[k]; }); vistaPrevia(); }
+  function limpiar() {
+    CAMPOS.forEach(k => $(k).value = ''); $('color').value = '#1f4fff'; $('color2').value = '#ffb020';
+    ['dominio','valor','correoCliente','descripcionPago','mensaje','buscar'].forEach(k => $(k).value = '');
+    $('yaEsDelCliente').checked = false; $('cliente').value = '';
+    $('res-buscar').innerHTML = ''; $('res-precio').innerHTML = ''; $('resultado').innerHTML = '';
+    estado.proyecto = ''; estado.idCliente = ''; $('editando').textContent = ''; vistaPrevia();
+  }
+  $('btn-limpiar').onclick = limpiar;
+
+  /* ---------- clientes de la hoja ---------- */
+  function pintarClientes() {
+    const s = $('cliente');
+    estado.clientes.forEach(c => { const o = el('option', c.id + ' · ' + (c.empresa || c.nombre)); o.value = c.id; s.appendChild(o); });
+  }
+  $('cliente').onchange = () => {
+    const c = estado.clientes.find(x => x.id === $('cliente').value);
+    estado.idCliente = c ? c.id : '';
+    if (!c) return;
+    llenar({ empresa: c.empresa || c.nombre, descripcion: c.descripcion, telefono: c.telefono, whatsapp: c.telefono });
+    $('correoCliente').value = c.correo || '';
+    if (c.web && !/vercel\.app/.test(c.web)) $('dominio').value = c.web;
+  };
+
+  /* ---------- buscar existente ---------- */
+  function cargarExistente(r) {
+    const box = $('res-buscar'); box.innerHTML = '';
+    if (!r.encontrado) {
+      const a = el('div', null, 'aviso');
+      a.appendChild(el('span', 'No encontré una página nuestra con "' + r.dominio + '". '));
+      const b = el('button', 'Crearla como empresa nueva con ese dominio →', 'link');
+      b.onclick = () => { $('modo').children[0].click(); $('dominio').value = r.dominio; $('yaEsDelCliente').checked = true; $('empresa').focus(); };
+      a.appendChild(b); box.appendChild(a); return;
+    }
+    limpiar();
+    estado.proyecto = r.proyecto; estado.idCliente = r.idCliente || '';
+    llenar(r.datos || {});
+    $('dominio').value = r.dominio || '';
+    $('yaEsDelCliente').checked = /^Del cliente/.test(r.estadoDominio || '');
+    $('cobrar').checked = false; $('cobrar').onchange();
+    const c = estado.sitios.find(s => s.proyecto === r.proyecto);
+    if (c && c.correo) $('correoCliente').value = c.correo;
+    $('editando').textContent = 'Actualizando ' + r.url + ' — al publicar se reemplaza la versión actual (misma dirección).';
+    const a = el('div', null, 'aviso');
+    a.appendChild(el('span', '✓ Encontrada: ' + (r.datos.empresa || r.proyecto) + ' · pago: ' + (r.estadoPago || '—') + '. Edita lo que necesites y publica de nuevo.'));
+    box.appendChild(a);
+  }
+  $('btn-buscar').onclick = () => {
+    const v = $('buscar').value.trim(); if (!v) return error('Escribe el dominio.');
+    llamar('buscarSitio', [v], cargarExistente, $('btn-buscar'));
+  };
+  $('buscar').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-buscar').click(); });
+
+  /* ---------- vista previa ---------- */
+  let t;
+  function vistaPrevia() {
+    clearTimeout(t);
+    t = setTimeout(() => google.script.run.withSuccessHandler(html => $('preview').srcdoc = html).vistaPreviaSitio(datos()), 450);
+  }
+  CAMPOS.forEach(k => $(k).addEventListener('input', vistaPrevia));
+  $('btn-preview').onclick = vistaPrevia;
+
+  /* ---------- dominio ---------- */
+  $('btn-precio').onclick = () => {
+    const v = $('dominio').value.trim(); if (!v) return error('Escribe el dominio que quieres consultar.');
+    llamar('consultarDominio', [v], r => {
+      const box = $('res-precio'); box.innerHTML = '';
+      const a = el('div', null, 'aviso');
+      a.textContent = r.disponible
+        ? '✓ ' + r.dominio + ' está disponible: US$ ' + r.precio + ' el primer año' + (r.renovacion ? ' (renovación US$ ' + r.renovacion + ')' : '') + (r.premium ? ' · dominio premium' : '') + '.'
+        : '✗ ' + r.dominio + ': ' + (r.motivo || 'no está disponible para comprar.') + ' Si ya es del cliente, marca la casilla de abajo para conectarlo.';
+      box.appendChild(a);
+    }, $('btn-precio'));
+  };
+
+  /* ---------- cobro ---------- */
+  $('cobrar').onchange = () => $('campos-cobro').style.display = $('cobrar').checked ? '' : 'none';
+
+  /* ---------- publicar ---------- */
+  function tablaDns(dns) {
+    const w = el('div');
+    w.appendChild(el('p', dns.verificado ? 'Dominio conectado. Si aún no abre, revisa que el DNS tenga estos registros:' :
+      'Pídele al cliente (o configura en su proveedor de dominio) estos registros DNS:'));
+    const tb = el('table', null, 'dns'); tb.innerHTML = '<tr><td><b>Tipo</b></td><td><b>Nombre</b></td><td><b>Valor</b></td></tr>';
+    dns.registros.forEach(r => { const tr = el('tr'); [r.tipo, r.nombre, r.valor].forEach(v => tr.appendChild(el('td', v))); tb.appendChild(tr); });
+    w.appendChild(tb); return w;
+  }
+  $('btn-publicar').onclick = () => {
+    const d = Object.assign(datos(), {
+      proyecto: estado.proyecto, idCliente: estado.idCliente,
+      dominio: $('dominio').value, dominioYaEsDelCliente: $('yaEsDelCliente').checked,
+      cobrar: $('cobrar').checked, valor: $('valor').value, correoCliente: $('correoCliente').value,
+      descripcionPago: $('descripcionPago').value, mensaje: $('mensaje').value
+    });
+    if (!d.empresa.trim()) return error('Escribe el nombre de la empresa.');
+    if (d.cobrar && !confirm('Se publicará la página y se enviará el link de pago por $ ' + num(String(d.valor).replace(/\D/g, '')) + ' a ' + d.correoCliente + '. ¿Continuar?')) return;
+    llamar('generarSitio', [d], r => {
+      estado.proyecto = r.proyecto; estado.sitios = r.sitios; pintarSitios();
+      $('editando').textContent = 'Actualizando ' + r.url + ' — al publicar se reemplaza la versión actual (misma dirección).';
+      const box = $('resultado'); box.innerHTML = '';
+      const ok = el('div', null, 'ok');
+      ok.appendChild(el('h2', '✓ Página publicada'));
+      const p = el('p'); const a = el('a', r.url); a.href = r.url; a.target = '_blank'; p.appendChild(a); ok.appendChild(p);
+      if (r.pago) {
+        const q = el('p'); q.appendChild(document.createTextNode('Link de pago por $ ' + num(r.pago.valor) + ' enviado a ' + r.pago.correo + ': '));
+        const b = el('a', 'abrir'); b.href = r.pago.url; b.target = '_blank'; q.appendChild(b); ok.appendChild(q);
+      }
+      if (r.dominio) ok.appendChild(el('p', 'Dominio ' + r.dominio + ': ' + (r.estadoDominio || '—')));
+      if (r.dns) ok.appendChild(tablaDns(r.dns));
+      box.appendChild(ok);
+    }, $('btn-publicar'));
+  };
+
+  /* ---------- lista de sitios ---------- */
+  function pintarSitios() {
+    const tb = $('sitios'); tb.innerHTML = '';
+    if (!estado.sitios.length) { const tr = el('tr'); const td = el('td', 'Aún no has creado páginas.', 'muted'); td.colSpan = 6; tr.appendChild(td); tb.appendChild(tr); return; }
+    estado.sitios.forEach(s => {
+      const tr = el('tr');
+      const c1 = el('td'); c1.appendChild(el('b', s.empresa)); if (s.idCliente) c1.appendChild(el('div', s.idCliente, 'muted')); tr.appendChild(c1);
+      const c2 = el('td'); const a = el('a', String(s.url).replace(/^https:\/\//, '')); a.href = s.url; a.target = '_blank'; c2.appendChild(a); tr.appendChild(c2);
+      const c3 = el('td'); if (s.dominio) { c3.appendChild(el('div', s.dominio)); c3.appendChild(el('span', s.estadoDominio || '—', 'tag')); } else c3.textContent = '—'; tr.appendChild(c3);
+      const c4 = el('td'); c4.appendChild(el('span', s.estadoPago || '—', 'tag ' + (s.estadoPago || '')));
+      if (s.valor) c4.appendChild(el('div', '$ ' + num(s.valor), 'muted'));
+      if (s.linkPago) { const l = el('a', 'link de pago'); l.href = s.linkPago; l.target = '_blank'; c4.appendChild(l); }
+      tr.appendChild(c4);
+      tr.appendChild(el('td', s.publicado, 'muted'));
+      const c6 = el('td'); c6.style.whiteSpace = 'nowrap';
+      const ed = el('button', 'Actualizar', 'link'); ed.onclick = () => { irA('crear'); $('modo').children[1].click(); $('buscar').value = s.proyecto; $('btn-buscar').click(); };
+      c6.appendChild(ed);
+      if (s.dominio && s.estadoDominio === 'Pendiente de compra') {
+        c6.appendChild(el('br'));
+        const cb = el('button', 'Comprar dominio', 'link'); cb.onclick = () => comprar(s, cb); c6.appendChild(cb);
+        c6.appendChild(el('br'));
+        const cn = el('button', 'Ya lo tiene: conectar', 'link'); cn.onclick = () => llamar('conectarDominio', [s.proyecto, s.dominio], r => { estado.sitios = r.sitios; pintarSitios(); mostrarLista(tablaDns(r.dns)); }, cn); c6.appendChild(cn);
+      } else if (s.dominio && /falta DNS|conectando/.test(s.estadoDominio)) {
+        c6.appendChild(el('br'));
+        const cn = el('button', 'Ver DNS / reintentar', 'link'); cn.onclick = () => llamar('conectarDominio', [s.proyecto, s.dominio], r => { estado.sitios = r.sitios; pintarSitios(); mostrarLista(tablaDns(r.dns)); }, cn); c6.appendChild(cn);
+      }
+      if (s.dominio && /^Comprado/.test(s.estadoDominio || '')) {
+        c6.appendChild(el('br'));
+        const en = el('button', 'Entregar dominio al cliente', 'link'); en.onclick = () => entregar(s, en); c6.appendChild(en);
+      }
+      tr.appendChild(c6); tb.appendChild(tr);
+    });
+  }
+  function mostrarLista(nodo) { const b = $('res-lista'); b.innerHTML = ''; const a = el('div', null, 'aviso'); a.appendChild(nodo); b.appendChild(a); }
+  function entregar(s, boton) {
+    const correo = prompt('Se enviará el código de autorización para que el cliente traslade ' + s.dominio + ' a su nombre. Quien tenga el código puede llevarse el dominio.\n\nCorreo del cliente:', s.correo || '');
+    if (!correo) return;
+    if (!confirm('¿Autorizas el traslado de ' + s.dominio + ' y el envío del código a ' + correo + '?')) return;
+    llamar('entregarDominio', [s.proyecto, correo], r => {
+      estado.sitios = r.sitios; pintarSitios();
+      mostrarLista(el('span', '✓ Código de traslado de ' + r.dominio + ' enviado a ' + r.correo + ' (con copia a ti).'));
+    }, boton);
+  }
+  function comprar(s, boton) {
+    if (s.estadoPago !== 'Pagado' && !confirm('Este cliente aún no aparece como "Pagado". ¿Comprar el dominio de todas formas?')) return;
+    llamar('consultarDominio', [s.dominio], r => {
+      if (!r.disponible) return error(r.dominio + ': ' + (r.motivo || 'no está disponible para comprar.') + ' Si ya es del cliente, usa "Ya lo tiene: conectar".');
+      if (!confirm('Comprar ' + r.dominio + ' en Vercel por US$ ' + r.precio + ' (1 año, renovación automática) con la tarjeta de tu cuenta de Vercel. ¿Confirmas la compra?')) return;
+      llamar('comprarDominio', [s.proyecto, r.dominio, r.precio], x => {
+        estado.sitios = x.sitios; pintarSitios();
+        mostrarLista(x.dns ? tablaDns(x.dns) : el('span', 'Compra hecha (orden ' + x.orden + '). En unos minutos usa "Ver DNS / reintentar" para conectarlo.'));
+      }, boton);
+    }, boton);
+  }
+  $('btn-revisar').onclick = () => llamar('revisarPagos', [], s => { estado.sitios = s; pintarSitios(); mostrarLista(el('span', 'Pagos actualizados desde Bold.')); }, $('btn-revisar'));
+  $('btn-auto').onclick = () => llamar('activarRevisionPagos', [], () => mostrarLista(el('span', '✓ Cada hora se revisan los pagos y te llega un correo cuando un cliente pague.')), $('btn-auto'));
+
+  /* ---------- configuración ---------- */
+  function pintarConfig(c) {
+    estado.config = c;
+    $('st-vercel').textContent = c.vercel ? 'guardado' : 'falta'; $('st-bold').textContent = c.bold ? 'guardada' : 'falta';
+    $('cfg-team').value = c.team || '';
+    $('cfg-auto').checked = c.autoCompra !== false; $('cfg-tope').value = c.tope || 20;
+    CONTACTO.forEach(k => { if (c.contacto && c.contacto[k]) $('ct-' + k).value = c.contacto[k]; });
+    if (!c.vercel) { const a = el('div', null, 'aviso'); a.textContent = 'Antes de publicar, agrega tu token de Vercel en la pestaña Configuración.'; $('resultado').appendChild(a); }
+  }
+  $('btn-config').onclick = () => {
+    const contacto = {}; CONTACTO.forEach(k => { const v = $('ct-' + k).value.trim(); if (v) contacto[k] = k === 'country' ? v.toUpperCase() : v; });
+    llamar('guardarConfigSitios', [{ vercel: $('cfg-vercel').value, bold: $('cfg-bold').value, team: $('cfg-team').value, contacto: contacto, autoCompra: $('cfg-auto').checked, tope: $('cfg-tope').value }], c => {
+      $('cfg-vercel').value = ''; $('cfg-bold').value = ''; $('resultado').innerHTML = ''; pintarConfig(c);
+      const b = $('res-config'); b.innerHTML = ''; const a = el('div', null, 'aviso'); a.textContent = '✓ Configuración guardada.'; b.appendChild(a);
+    }, $('btn-config'));
+  };
+
+  /* ---------- inicio ---------- */
+  llamar('datosGenerador', [], r => {
+    estado.clientes = r.clientes; estado.sitios = r.sitios;
+    pintarClientes(); pintarSitios(); pintarConfig(r.config); vistaPrevia();
+    if (D.dominio) { $('modo').children[1].click(); $('buscar').value = D.dominio; $('btn-buscar').click(); }
+  });
+</script>
+</body>
+</html>
