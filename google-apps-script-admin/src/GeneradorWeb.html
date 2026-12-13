@@ -273,7 +273,12 @@
     }
     if (!r.encontrado) {
       const a = el('div', null, 'aviso');
-      a.appendChild(el('span', 'No encontré una página nuestra ni en línea con "' + r.dominio + '". '));
+      if (r.ips && r.ips.length) {
+        a.appendChild(el('p', '⚠ El dominio ' + r.dominio + ' SÍ existe (apunta a ' + r.ips.join(', ') + '), pero no pude leer su página: ' + r.motivo));
+        a.appendChild(el('p', 'Probablemente el hosting bloquea las lecturas automáticas. No se pierde nada: puedes crearla con los datos a mano (o subir su HTML) y el dominio se conecta al final.'));
+      } else {
+        a.appendChild(el('p', 'No encontré una página nuestra con "' + r.dominio + '" y tampoco responde en internet' + (r.motivo ? ' (' + r.motivo + ')' : '') + '. Revisa que esté bien escrito.'));
+      }
       const b = el('button', 'Crearla como empresa nueva con ese dominio →', 'link');
       b.onclick = () => { $('modo').children[0].click(); $('dominio').value = r.dominio; $('yaEsDelCliente').checked = true; $('empresa').focus(); };
       a.appendChild(b); box.appendChild(a); return;

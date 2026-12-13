@@ -119,8 +119,11 @@ function buscarSitio(dominio) {
   if (fila < 0) {
     // No lo creamos desde aquí: ¿existe en internet? Lo leemos para poder rehacerlo.
     let en = null;
-    try { en = analizarSitioExistente_(dominio); } catch (e) { console.warn('Analizar ' + dominio + ': ' + e.message); }
-    return Object.assign({ encontrado: false, dominio: normalizarDominio_(dominio) }, en ? { existeEnLinea: true, plataforma: en.plataforma, datos: en.datos } : {});
+    try { en = analizarSitioExistente_(dominio); } catch (e) { en = { motivo: 'Error al leerlo: ' + e.message }; }
+    const dom = normalizarDominio_(dominio);
+    if (en && en.datos) return { encontrado: false, dominio: dom, existeEnLinea: true, plataforma: en.plataforma, datos: en.datos };
+    // No se pudo leer: se revisa si el dominio al menos está registrado y apunta a algún servidor.
+    return { encontrado: false, dominio: dom, motivo: (en && en.motivo) || 'No pude leer la página.', ips: ipsDominio_(dom) };
   }
   const r = h.getRange(fila, 1, 1, COLS_SITIOS.length).getValues()[0];
   let datos = {};
@@ -149,20 +152,37 @@ function metaContenido_(html, clave) {
   return textoPlano_((r1 || r2 || [])[1] || '');
 }
 
+// Direcciones IP a las que apunta el dominio (consulta DNS pública de Google). [] si no existe o falla.
+function ipsDominio_(dominio) {
+  const ips = [];
+  [dominio, 'www.' + dominio].forEach(n => {
+    try {
+      const r = UrlFetchApp.fetch('https://dns.google/resolve?type=A&name=' + encodeURIComponent(n), { muteHttpExceptions: true });
+      (JSON.parse(r.getContentText()).Answer || []).forEach(a => { if (a.type === 1 && ips.indexOf(a.data) < 0) ips.push(a.data); });
+    } catch (e) {}
+  });
+  return ips;
+}
+
 /** Lee la página pública de un dominio y devuelve datos para rehacerla (sin guardar nada). */
 function analizarSitioExistente_(dominio) {
   dominio = normalizarDominio_(dominio);
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(dominio)) return null;
-  let r = null;
-  for (const u of ['https://' + dominio, 'https://www.' + dominio, 'http://' + dominio]) {
-    try {
-      const x = UrlFetchApp.fetch(u, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MateriaBot/1.0)' } });
-      if (x.getResponseCode() < 400 && /html/i.test(String(x.getHeaders()['Content-Type'] || 'text/html'))) { r = x; break; }
-    } catch (e) {}
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(dominio)) return { motivo: 'El dominio no tiene un formato válido.' };
+  let r = null; const intentos = [];
+  const agentes = ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36', 'Mozilla/5.0 (compatible; MateriaBot/1.0)'];
+  for (const u of ['https://www.' + dominio, 'https://' + dominio, 'http://' + dominio]) {
+    for (const ua of agentes) {
+      try {
+        const x = UrlFetchApp.fetch(u, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': ua, 'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'es-CO,es;q=0.9' } });
+        const code = x.getResponseCode();
+        if (code < 400) { if (/<html|<body|<head/i.test(x.getContentText().slice(0, 20000))) { r = x; break; } intentos.push(u + ' → no es una página web'); }
+        else intentos.push(u + ' → HTTP ' + code);
+      } catch (e) { intentos.push(u + ' → ' + String(e.message).slice(0, 120)); }
+    }
+    if (r) break;
   }
-  if (!r) return null;
+  if (!r) return { motivo: intentos.slice(0, 3).join(' · ') };
   const html = r.getContentText().slice(0, 600000);
-  if (!/<html|<body|<head/i.test(html)) return null;
   const cab = r.getHeaders() || {};
   const plataforma = cab['x-vercel-id'] ? 'Vercel' : /wp-content|wp-json/i.test(html) ? 'WordPress' : /wixstatic|wix\.com/i.test(html) ? 'Wix'
     : /cdn\.shopify|shopify/i.test(html) ? 'Shopify' : /squarespace/i.test(html) ? 'Squarespace' : /godaddy|websitebuilder/i.test(html) ? 'GoDaddy' : 'otra plataforma';
