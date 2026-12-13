@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MATERIA — Manual de marca</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+<style>
+  .m { max-width: 1180px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 60px); }
+  .m section { padding: 90px 0; border-top: 1.5px solid var(--tinta); }
+  .m h2 { margin-bottom: 30px; }
+  .cover { min-height: 90vh; display: grid; align-content: end; padding-bottom: 60px !important; border: 0 !important; }
+  .cover h1 { font-family: var(--serif); font-size: clamp(70px, 14vw, 200px); line-height: .85; letter-spacing: -.05em; font-weight: 700; }
+  .cover h1 span { color: var(--chispa); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .box { background: #fff; border-radius: var(--r); padding: 28px; border: 1px solid rgba(18,17,16,.08); }
+  .box p { color: #3b3833; font-size: 16px; }
+  .name { position: relative; }
+  .name .tag { font-family: var(--mono); font-size: 11px; text-transform: uppercase; padding: 4px 9px; border-radius: 999px; background: var(--papel-2); display: inline-block; margin-bottom: 14px; }
+  .name.pick { background: var(--tinta); color: var(--papel); }
+  .name.pick p { color: #cfc9be; }
+  .name.pick .tag { background: var(--chispa); color: var(--tinta); }
+  .name h3 { font-family: var(--serif); font-size: 38px; font-weight: 600; letter-spacing: -.03em; margin-bottom: 6px; }
+  .dom { font-family: var(--mono); font-size: 13px; margin-top: 12px; opacity: .75; }
+  .logo-stage { border-radius: var(--r); min-height: 260px; display: grid; place-items: center; }
+  .logo-stage .logo { font-size: clamp(48px, 7vw, 90px); pointer-events: none; }
+  .logo-stage .logo-mark { width: 1em; height: 1em; }
+  .on-dark { background: var(--tinta); color: var(--papel); }
+  .on-dark .logo-mark rect { fill: var(--papel); }
+  .on-chispa { background: var(--chispa); color: var(--tinta); }
+  .on-chispa .logo-mark circle { fill: var(--papel); }
+  .on-brote { background: var(--brote); }
+  .caption { font-family: var(--mono); font-size: 12px; color: var(--gris); margin-top: 10px; }
+  .swatch { border-radius: var(--r); overflow: hidden; border: 1px solid rgba(18,17,16,.1); background: #fff; }
+  .swatch div { height: 160px; }
+  .swatch p { padding: 16px; font-family: var(--mono); font-size: 13px; line-height: 1.6; }
+  .swatch b { font-family: var(--sans); font-size: 18px; display: block; }
+  .type-sample { font-family: var(--serif); font-size: clamp(60px, 9vw, 120px); line-height: 1; letter-spacing: -.04em; }
+  .shapes { display: flex; gap: 30px; align-items: center; flex-wrap: wrap; margin: 30px 0; }
+  .shapes > div { width: 90px; height: 90px; }
+  .do, .dont { padding-left: 22px; }
+  .do li::marker { content: "✓  "; color: #3a8a00; }
+  .dont li::marker { content: "✕  "; color: var(--chispa); }
+  .do li, .dont li { margin-bottom: 8px; font-size: 16px; }
+  .bizcard { aspect-ratio: 85/55; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 20px 40px -20px rgba(0,0,0,.4); }
+  .post { aspect-ratio: 1; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; justify-content: space-between; background: var(--brote); }
+  .post h4 { font-family: var(--serif); font-size: 40px; line-height: 1; font-weight: 400; letter-spacing: -.03em; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; }
+  td, th { text-align: left; padding: 14px 10px; border-bottom: 1px solid rgba(18,17,16,.12); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 12px; text-transform: uppercase; color: var(--gris); font-weight: 400; }
+  .reveal { opacity: 1; transform: none; }
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<header class="nav">
+  <a href="index.html" class="logo"><svg viewBox="0 0 40 40" class="logo-mark"><circle cx="13" cy="20" r="9"/><rect x="22" y="11" width="18" height="18" rx="2"/></svg><span>materia</span></a>
+  <span class="eyebrow" style="margin:0">Manual de marca · v1.0</span>
+  <a href="index.html" class="btn btn-small">Ver sitio</a>
+</header>
+
+<main class="m">
+  <section class="cover">
+    <p class="eyebrow">Manual de identidad · Diciembre 2026</p>
+    <h1>materia<span>.</span></h1>
+    <p class="lead" style="margin-top:30px">Estudio de materialización de ideas. Asesoría, diseño web y MVPs automatizados para empresas que quieren convertir una idea en algo que se puede tocar, probar y vender.</p>
+  </section>
+
+  <!-- NOMBRES -->
+  <section>
+    <p class="eyebrow">01 — Propuestas de nombre</p>
+    <h2>Seis nombres, <em>una</em> recomendación.</h2>
+    <div class="grid3">
+      <div class="box name pick"><span class="tag">Recomendado</span><h3>Materia</h3><p>Viene de "materializar", el verbo exacto del negocio. Corto, fácil de decir en español e inglés, y permite el lema "Tu idea, hecha materia".</p><p class="dom">materia.studio · holamateria.co · materiastudio.co</p></div>
+      <div class="box name"><span class="tag">Coloquial</span><h3>Aterriza</h3><p>"Aterrizar una idea" es una expresión muy usada en empresas latinas. Verbo en imperativo: suena a acción y a resultado.</p><p class="dom">aterriza.co · aterriza.studio</p></div>
+      <div class="box name"><span class="tag">Artesanal</span><h3>Forja</h3><p>Las ideas se calientan, se moldean y salen sólidas. Transmite oficio, solidez y trabajo hecho a la medida.</p><p class="dom">forja.studio · forjalab.co</p></div>
+      <div class="box name"><span class="tag">Orgánico</span><h3>Brota</h3><p>Las ideas como semillas que crecen hasta ser negocio. Cálido y cercano, ideal si quieres un tono más humano.</p><p class="dom">brota.co · brotalab.com</p></div>
+      <div class="box name"><span class="tag">Directo</span><h3>Prototipa</h3><p>Dice exactamente lo que haces. Muy claro para buscadores y para clientes que buscan "MVP" o "prototipo".</p><p class="dom">prototipa.co · prototipa.io</p></div>
+      <div class="box name"><span class="tag">Conceptual</span><h3>Alquimia</h3><p>Convertir lo invisible (una idea) en algo valioso. Más poético y memorable, con espacio para una marca mística y premium.</p><p class="dom">alquimia.studio · alquimialab.co</p></div>
+    </div>
+    <p class="caption">* Los dominios son sugerencias: verifica la disponibilidad y el registro de marca en la SIC antes de comprar.</p>
+  </section>
+
+  <!-- CONCEPTO -->
+  <section>
+    <p class="eyebrow">02 — Concepto</p>
+    <h2>Del <em>círculo</em> al <em>cuadrado.</em></h2>
+    <div class="grid2">
+      <div><p class="lead">Toda idea empieza como un círculo: abierta, sin bordes, girando en la cabeza. Nuestro trabajo es darle aristas, estructura y peso hasta que se vuelve un cuadrado: algo sólido sobre lo que un negocio puede pararse.</p></div>
+      <div class="box">
+        <table>
+          <tr><th>Propósito</th><td>Que ninguna buena idea se quede en una presentación.</td></tr>
+          <tr><th>Promesa</th><td>De idea a MVP funcionando en semanas.</td></tr>
+          <tr><th>Personalidad</th><td>Creativa, práctica, curiosa, cálida y directa.</td></tr>
+          <tr><th>Lema</th><td><em>Tu idea, hecha materia.</em></td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOGO -->
+  <section>
+    <p class="eyebrow">03 — Logotipo</p>
+    <h2>Un símbolo que <em>se transforma.</em></h2>
+    <div class="grid2">
+      <div><div class="logo-stage" style="background:#fff;border:1px solid rgba(18,17,16,.1)"><div class="logo"><svg viewBox="0 0 40 40" class="logo-mark"><circle cx="13" cy="20" r="9"/><rect x="22" y="11" width="18" height="18" rx="2"/></svg><span>materia</span></div></div><p class="caption">Principal · sobre papel o blanco</p></div>
+      <div><div class="logo-stage on-dark"><div class="logo"><svg viewBox="0 0 40 40" class="logo-mark"><circle cx="13" cy="20" r="9"/><rect x="22" y="11" width="18" height="18" rx="2"/></svg><span>materia</span></div></div><p class="caption">Negativo · sobre tinta</p></div>
+      <div><div class="logo-stage on-chispa"><div class="logo"><svg viewBox="0 0 40 40" class="logo-mark"><circle cx="13" cy="20" r="9"/><rect x="22" y="11" width="18" height="18" rx="2"/></svg><span>materia</span></div></div><p class="caption">Sobre color Chispa</p></div>
+      <div><div class="logo-stage on-brote"><img src="favicon.svg" alt="Ícono de MATERIA" width="120" height="120" /></div><p class="caption">Ícono / avatar de redes · favicon</p></div>
+    </div>
+    <div class="grid2" style="margin-top:30px">
+      <ul class="do"><li>Espacio libre mínimo: la altura del círculo alrededor del logo.</li><li>Tamaño mínimo: 24 px de alto en pantalla, 10 mm en impresión.</li><li>Escribir siempre en minúscula: <b>materia</b>.</li></ul>
+      <ul class="dont"><li>No invertir el orden del círculo y el cuadrado.</li><li>No usar sombras, degradados ni contornos.</li><li>No estirar, rotar ni cambiar la tipografía.</li></ul>
+    </div>
+  </section>
+
+  <!-- COLOR -->
+  <section>
+    <p class="eyebrow">04 — Color</p>
+    <h2>Cinco colores, <em>cinco</em> estados de la idea.</h2>
+    <div class="grid3">
+      <div class="swatch"><div style="background:#121110"></div><p><b>Tinta</b>#121110 · RGB 18 17 16<br />Textos, fondos de contraste. 35%</p></div>
+      <div class="swatch"><div style="background:#F4EFE6"></div><p><b>Papel</b>#F4EFE6 · RGB 244 239 230<br />Fondo principal. 40%</p></div>
+      <div class="swatch"><div style="background:#FF5A1F"></div><p><b>Chispa</b>#FF5A1F · RGB 255 90 31<br />Acento, llamados a la acción. 10%</p></div>
+      <div class="swatch"><div style="background:#C8F04A"></div><p><b>Brote</b>#C8F04A · RGB 200 240 74<br />Resultados, crecimiento. 10%</p></div>
+      <div class="swatch"><div style="background:#B8A6FF"></div><p><b>Lavanda</b>#B8A6FF · RGB 184 166 255<br />Creatividad, detalles. 5%</p></div>
+    </div>
+    <p class="caption">Regla: nunca texto Chispa sobre Lavanda ni Brote sobre Papel (bajo contraste). Texto siempre en Tinta o Papel.</p>
+  </section>
+
+  <!-- TIPOGRAFIA -->
+  <section>
+    <p class="eyebrow">05 — Tipografía</p>
+    <h2>Una voz <em>editorial</em> con cuerpo técnico.</h2>
+    <div class="grid3">
+      <div class="box"><p class="type-sample">Aa</p><h3>Fraunces</h3><p>Titulares y logotipo. Cursiva para palabras de énfasis. Peso 300–700.</p></div>
+      <div class="box"><p class="type-sample" style="font-family:var(--sans)">Aa</p><h3>Space Grotesk</h3><p>Textos, botones y menús. Peso 400 / 500 / 700.</p></div>
+      <div class="box"><p class="type-sample" style="font-family:var(--mono);font-size:80px">Aa</p><h3>JetBrains Mono</h3><p>Etiquetas, numeración, datos y detalles técnicos. En MAYÚSCULAS.</p></div>
+    </div>
+    <p class="caption">Todas gratuitas en Google Fonts. Titular: −3% de interletrado · Texto: 18 px / 1.55.</p>
+  </section>
+
+  <!-- FORMAS -->
+  <section>
+    <p class="eyebrow">06 — Sistema gráfico</p>
+    <h2>Formas que <em>cuentan</em> el proceso.</h2>
+    <div class="shapes">
+      <div style="width:24px;height:24px;border-radius:50%;background:var(--chispa);box-shadow:0 0 30px var(--chispa)"></div>
+      <div style="border-radius:50%;border:2px solid var(--lavanda)"></div>
+      <div style="border-radius:30% 70% 60% 40%;background:var(--lavanda)"></div>
+      <div style="background:var(--brote);border-radius:8px"></div>
+      <div style="background:var(--chispa);clip-path:polygon(0 35%,60% 35%,60% 10%,100% 50%,60% 90%,60% 65%,0 65%)"></div>
+    </div>
+    <p class="lead">Chispa → Forma → Materia → Vuelo. Las formas se usan solas, grandes y recortadas por el borde. Textura de grano suave sobre los fondos para dar sensación de papel y materia física.</p>
+  </section>
+
+  <!-- VOZ -->
+  <section>
+    <p class="eyebrow">07 — Voz y tono</p>
+    <h2>Hablamos como <em>quien construye.</em></h2>
+    <div class="box">
+      <table>
+        <tr><th></th><th>Así sí</th><th>Así no</th></tr>
+        <tr><td><b>Directa</b></td><td>"En 6 semanas tu MVP está recibiendo clientes."</td><td>"Soluciones integrales de transformación digital."</td></tr>
+        <tr><td><b>Cercana</b></td><td>"Cuéntame tu idea en voz alta."</td><td>"Diligencie el formulario de contacto."</td></tr>
+        <tr><td><b>Creativa</b></td><td>"Tu idea, hecha materia."</td><td>"Somos líderes en innovación."</td></tr>
+        <tr><td><b>Práctica</b></td><td>"Sales con 3 ideas accionables."</td><td>"Agenda una sesión de sinergia."</td></tr>
+      </table>
+    </div>
+    <p class="caption">Tutear siempre. Frases cortas. Verbos de acción: aterrizar, construir, lanzar, probar, medir.</p>
+  </section>
+
+  <!-- APLICACIONES -->
+  <section>
+    <p class="eyebrow">08 — Aplicaciones</p>
+    <h2>La marca <em>en el mundo.</em></h2>
+    <div class="grid3">
+      <div class="bizcard on-dark"><div class="logo" style="font-size:24px;color:var(--papel)"><svg viewBox="0 0 40 40" class="logo-mark" style="width:28px;height:28px"><circle cx="13" cy="20" r="9"/><rect x="22" y="11" width="18" height="18" rx="2" style="fill:var(--papel)"/></svg><span>materia</span></div><p style="font-family:var(--mono);font-size:12px">Tu idea, hecha materia.<br />contacto@lakaja.co</p></div>
+      <div class="bizcard" style="background:var(--chispa)"><p style="font-family:var(--serif);font-size:28px;font-style:italic;line-height:1.1">Las ideas no se guardan.<br />Se construyen.</p><p style="font-family:var(--mono);font-size:12px">MATERIA · Estudio de ideas</p></div>
+      <div class="post"><span class="eyebrow" style="color:var(--tinta);margin:0">Post · Instagram / LinkedIn</span><h4>¿Tu idea lleva más de un año en una <em>presentación</em>?</h4><span style="font-family:var(--mono);font-size:12px">materia ✺ agenda tu cita</span></div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-big">materia<span>.</span></div>
+  <div class="footer-row"><p>Manual de marca v1.0</p><a href="index.html">Volver al sitio</a></div>
+</footer>
+</body>
+</html>

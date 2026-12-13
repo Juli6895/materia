@@ -1,0 +1,11 @@
+# Dependencias
+node_modules/
+
+# Credenciales y configuración local (NO subir)
+.env
+.env.*
+.vercel/
+.clasprc.json
+
+# Configuración local del editor
+.claude/
