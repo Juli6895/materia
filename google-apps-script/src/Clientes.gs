@@ -9,7 +9,10 @@ const HOJA_BITACORA = 'Bitácora';
 const CARPETA_RAIZ = 'Materia – Clientes';
 
 const COLS_CLIENTES = ['ID', 'Fecha de alta', 'Nombre', 'Empresa', 'Correo', 'Teléfono', 'Idea', 'Servicio', 'Etapa',
-  'Próximo paso', 'Fecha próximo paso', 'Valor propuesta (COP)', 'Estado de pago', 'Carpeta', 'Ficha', 'Última actualización'];
+  'Próximo paso', 'Fecha próximo paso', 'Valor propuesta (COP)', 'Estado de pago', 'Carpeta', 'Ficha', 'Última actualización',
+  // Columnas agregadas después (siempre al final, para no mover las anteriores)
+  'Empresa constituida', 'Tiempo de constituida', 'Objeto social principal', 'Tipo de proyecto',
+  'Tiene página web', 'Página web', 'Tiene algo iniciado', 'Avance (%)', 'Qué tienen hoy'];
 const C = {}; COLS_CLIENTES.forEach((n, i) => C[n] = i + 1); // índice 1-based por nombre
 
 const COLS_BITACORA = ['Fecha', 'ID', 'Cliente', 'Tipo', 'Resumen', 'Acuerdos', 'Próximo paso'];
@@ -18,6 +21,10 @@ const ETAPAS = ['1 · Chispa – Descubrimiento', '2 · Forma – Diseño', '3 �
   'En pausa', 'Cerrado – ganado', 'Cerrado – perdido'];
 const SERVICIOS = ['Por definir', 'Asesoría', 'Página web', 'MVP automatizado', 'Web + MVP'];
 const PAGOS = ['Sin propuesta', 'Propuesta enviada', 'Propuesta aceptada', 'Anticipo pagado', 'Pagado completo'];
+const CONSTITUIDA = ['Sí', 'No', 'En proceso'];
+const TIEMPOS = ['Menos de 1 año', '1 a 3 años', '3 a 5 años', '5 a 10 años', 'Más de 10 años'];
+const TIPOS_PROYECTO = ['Idea nueva (aún sin empresa)', 'Negocio nuevo para una empresa ya creada',
+  'Producto nuevo para un negocio y empresa ya creados'];
 const TIPOS = ['Cita virtual', 'Llamada', 'Correo', 'WhatsApp', 'Entrega', 'Nota interna'];
 const SUBCARPETAS = ['00 Administrativo – propuesta, contrato, NDA, facturas', '01 Chispa – Descubrimiento',
   '02 Forma – Diseño y marca', '03 Materia – Construcción', '04 Vuelo – Lanzamiento y métricas'];
@@ -56,8 +63,9 @@ function abrirNotasDe(id) {
 
 function abrirNuevoCliente(prefill) {
   const t = HtmlService.createTemplateFromFile('FormCliente');
-  t.datos = jsonSeguro(Object.assign({}, prefill || {}, { servicios: SERVICIOS, etapas: ETAPAS }));
-  SpreadsheetApp.getUi().showModalDialog(t.evaluate().setWidth(560).setHeight(720), 'Nuevo cliente');
+  t.datos = jsonSeguro(Object.assign({}, prefill || {},
+    { servicios: SERVICIOS, etapas: ETAPAS, constituida: CONSTITUIDA, tiempos: TIEMPOS, tiposProyecto: TIPOS_PROYECTO }));
+  SpreadsheetApp.getUi().showModalDialog(t.evaluate().setWidth(600).setHeight(860), 'Nuevo cliente');
 }
 
 function convertirContacto() {
@@ -102,7 +110,10 @@ function guardarCliente(d) {
 
     hoja.appendRow([id, ahora, limpiarTexto(d.nombre), limpiarTexto(d.empresa), limpiarTexto(d.correo), limpiarTexto(d.telefono),
       limpiarTexto(d.idea), d.servicio || SERVICIOS[0], d.etapa || ETAPAS[0], limpiarTexto(d.proximoPaso),
-      d.fechaProximo ? aFecha(d.fechaProximo) : '', '', PAGOS[0], '', '', ahora]);
+      d.fechaProximo ? aFecha(d.fechaProximo) : '', '', PAGOS[0], '', '', ahora,
+      d.constituida || '', d.constituida === 'Sí' ? (d.tiempo || '') : '', limpiarTexto(d.objetoSocial), d.tipoProyecto || '',
+      d.tieneWeb || '', d.tieneWeb === 'Sí' ? limpiarTexto(d.web) : '', d.iniciado || '',
+      d.iniciado === 'Sí' ? Number(d.avance || 0) / 100 : '', d.iniciado === 'Sí' ? limpiarTexto(d.queTienen) : '']);
     const fila = hoja.getLastRow();
     ponerEnlace(hoja.getRange(fila, C['Carpeta']), 'Abrir carpeta', carpeta.getUrl());
     ponerEnlace(hoja.getRange(fila, C['Ficha']), 'Abrir ficha', ficha.getUrl());
@@ -159,6 +170,18 @@ function crearFicha(id, d, carpeta) {
     ['Servicio', d.servicio], ['Presupuesto indicado', d.presupuesto], ['Fecha de alta', Utilities.formatDate(new Date(), 'America/Bogota', 'dd/MM/yyyy')]]
     .map(r => [r[0], String(r[1] || '—')]);
   b.appendTable(tabla);
+
+  b.appendParagraph('Empresa y proyecto').setHeading(H.HEADING2);
+  const sino = (v, extra) => v === 'Sí' && extra ? 'Sí · ' + extra : (v || '—');
+  b.appendTable([
+    ['Empresa constituida', sino(d.constituida, d.constituida === 'Sí' ? d.tiempo : '')],
+    ['Objeto social principal', String(d.objetoSocial || '—')],
+    ['Tipo de proyecto', String(d.tipoProyecto || '—')],
+    ['Página web', sino(d.tieneWeb, d.web)],
+    ['Algo iniciado', d.iniciado === 'Sí' ? 'Sí · ' + Number(d.avance || 0) + '% de avance' : (d.iniciado || '—')],
+    ['Qué tienen hoy', d.iniciado === 'Sí' ? String(d.queTienen || '—') : '—']
+  ]);
+
   b.appendParagraph('La idea, en sus palabras').setHeading(H.HEADING2);
   b.appendParagraph(String(d.idea || '—'));
 
@@ -206,7 +229,11 @@ function datosCliente(id) {
     id: id, nombre: v[C['Nombre'] - 1], empresa: v[C['Empresa'] - 1], correo: v[C['Correo'] - 1], telefono: v[C['Teléfono'] - 1],
     idea: v[C['Idea'] - 1], servicio: v[C['Servicio'] - 1], etapa: v[C['Etapa'] - 1], proximoPaso: v[C['Próximo paso'] - 1],
     fechaProximo: fecha(v[C['Fecha próximo paso'] - 1]), valor: v[C['Valor propuesta (COP)'] - 1], pago: v[C['Estado de pago'] - 1],
-    carpeta: enlace('Carpeta'), ficha: enlace('Ficha'), historial: historial
+    carpeta: enlace('Carpeta'), ficha: enlace('Ficha'), historial: historial,
+    constituida: v[C['Empresa constituida'] - 1], tiempo: v[C['Tiempo de constituida'] - 1],
+    objetoSocial: v[C['Objeto social principal'] - 1], tipoProyecto: v[C['Tipo de proyecto'] - 1],
+    tieneWeb: v[C['Tiene página web'] - 1], web: v[C['Página web'] - 1], iniciado: v[C['Tiene algo iniciado'] - 1],
+    avance: v[C['Avance (%)'] - 1] === '' ? '' : Math.round(Number(v[C['Avance (%)'] - 1]) * 100), queTienen: v[C['Qué tienen hoy'] - 1]
   };
 }
 
@@ -276,9 +303,10 @@ function agregarNotaAFicha(url, s, proximo) {
 function hojaClientes() {
   const libro = SpreadsheetApp.getActive();
   let h = libro.getSheetByName(HOJA_CLIENTES);
-  if (h) return h;
+  if (h) { asegurarColumnas(h); return h; }
   h = libro.insertSheet(HOJA_CLIENTES, 0);
   encabezado(h, COLS_CLIENTES);
+  formatoColumnasEmpresa(h);
   const lista = vals => SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(false).build();
   h.getRange(2, C['Servicio'], 999).setDataValidation(lista(SERVICIOS));
   h.getRange(2, C['Etapa'], 999).setDataValidation(lista(ETAPAS));
@@ -291,6 +319,28 @@ function hojaClientes() {
   h.setColumnWidth(C['Etapa'], 220);
   h.setColumnWidth(C['Próximo paso'], 240);
   return h;
+}
+
+// Si la pestaña Clientes se creó con una versión anterior, agrega las columnas nuevas al final.
+function asegurarColumnas(h) {
+  const n = h.getLastColumn();
+  if (n >= COLS_CLIENTES.length) return;
+  h.getRange(1, n + 1, 1, COLS_CLIENTES.length - n).setValues([COLS_CLIENTES.slice(n)])
+    .setFontWeight('bold').setBackground('#121110').setFontColor('#F4EFE6');
+  formatoColumnasEmpresa(h);
+}
+
+function formatoColumnasEmpresa(h) {
+  const lista = vals => SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(false).build();
+  h.getRange(2, C['Empresa constituida'], 999).setDataValidation(lista(CONSTITUIDA));
+  h.getRange(2, C['Tiempo de constituida'], 999).setDataValidation(lista(TIEMPOS));
+  h.getRange(2, C['Tipo de proyecto'], 999).setDataValidation(lista(TIPOS_PROYECTO));
+  h.getRange(2, C['Tiene página web'], 999).setDataValidation(lista(['Sí', 'No']));
+  h.getRange(2, C['Tiene algo iniciado'], 999).setDataValidation(lista(['Sí', 'No']));
+  h.getRange(2, C['Avance (%)'], 999).setNumberFormat('0%');
+  h.setColumnWidth(C['Objeto social principal'], 280);
+  h.setColumnWidth(C['Tipo de proyecto'], 300);
+  h.setColumnWidth(C['Qué tienen hoy'], 280);
 }
 
 function hojaBitacora() {

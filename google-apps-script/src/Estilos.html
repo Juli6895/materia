@@ -28,4 +28,18 @@
   .stages span.on { background: var(--chispa); }
   .entry { border-left: 3px solid var(--lavanda); padding: 4px 0 4px 10px; margin: 10px 0; }
   .entry b { display: block; font-size: 13px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { font: 500 14px 'Space Grotesk', sans-serif; padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--tinta); background: #fff; color: var(--tinta); cursor: pointer; }
+  .seg button.on { background: var(--tinta); color: var(--papel); }
+  .seg-col { flex-direction: column; align-items: stretch; }
+  .seg-col button { text-align: left; border-radius: 12px; }
+  .avance { display: flex; align-items: center; gap: 12px; }
+  .avance input[type=range] { -webkit-appearance: none; appearance: none; height: 10px; padding: 0; border: 0; border-radius: 999px; background: linear-gradient(90deg, var(--chispa) var(--p, 0%), #e2dbcd var(--p, 0%)); }
+  .avance input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--tinta); cursor: pointer; }
+  .avance b { font: 600 22px Fraunces, Georgia, serif; min-width: 56px; text-align: right; }
+  .bar-avance { height: 8px; border-radius: 999px; background: #e2dbcd; overflow: hidden; margin: 6px 0; }
+  .bar-avance span { display: block; height: 100%; background: var(--chispa); }
+  dl { margin: 0; display: grid; gap: 8px; }
+  dt { font: 11px 'JetBrains Mono', monospace; text-transform: uppercase; color: var(--gris); }
+  dd { margin: 0 0 2px; }
 </style>

@@ -18,6 +18,9 @@
     <a class="btn btn-ghost" id="p-carpeta" href="#">Carpeta</a>
   </div>
 
+  <h2>Empresa y proyecto</h2>
+  <div class="card"><dl id="p-empresa"></dl></div>
+
   <h2>Estado del proceso</h2>
   <label>Etapa</label><select id="etapa"></select>
   <label>Próximo paso</label><input id="proximoPaso">
@@ -64,7 +67,33 @@
     $('etapa').value = c.etapa; $('proximoPaso').value = c.proximoPaso || ''; $('fechaProximo').value = c.fechaProximo || '';
     $('valor').value = c.valor ? Number(c.valor).toLocaleString('es-CO') : ''; $('pago').value = c.pago;
     $('p-idea').textContent = c.idea || '—';
+    pintarEmpresa(c);
     pintarHistorial(c);
+  }
+
+  function pintarEmpresa(c) {
+    const dl = $('p-empresa'); dl.innerHTML = '';
+    const fila = (titulo, valor, nodo) => {
+      const dt = document.createElement('dt'); dt.textContent = titulo;
+      const dd = document.createElement('dd');
+      if (nodo) dd.appendChild(nodo); else dd.textContent = valor || '—';
+      dl.append(dt, dd);
+    };
+    fila('Constituida', c.constituida === 'Sí' && c.tiempo ? 'Sí · ' + c.tiempo : c.constituida);
+    fila('Objeto social', c.objetoSocial);
+    fila('Tipo de proyecto', c.tipoProyecto);
+    if (c.tieneWeb === 'Sí' && c.web) {
+      const a = document.createElement('a'); a.href = /^https?:/.test(c.web) ? c.web : 'https://' + c.web; a.textContent = c.web; a.style.color = 'var(--chispa)';
+      fila('Página web', '', a);
+    } else fila('Página web', c.tieneWeb);
+    if (c.iniciado === 'Sí') {
+      const box = document.createElement('div');
+      const bar = document.createElement('div'); bar.className = 'bar-avance';
+      const s = document.createElement('span'); s.style.width = (Number(c.avance) || 0) + '%'; bar.appendChild(s);
+      const t = document.createElement('div'); t.textContent = (Number(c.avance) || 0) + '% · ' + (c.queTienen || '');
+      box.append(bar, t);
+      fila('Avance', '', box);
+    } else fila('Algo iniciado', c.iniciado);
   }
 
   function pintarHistorial(c) {

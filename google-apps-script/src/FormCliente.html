@@ -19,6 +19,35 @@
       <div><label>Correo</label><input name="correo" type="email"></div>
       <div><label>Teléfono / WhatsApp</label><input name="telefono"></div>
     </div>
+
+    <h2>La empresa</h2>
+    <label>¿La empresa está constituida?</label>
+    <div class="seg" data-name="constituida" id="seg-constituida"></div>
+    <div class="row" data-si="constituida">
+      <div><label>Tiempo de constituida</label><select name="tiempo" id="tiempo"><option value="">Elige…</option></select></div>
+      <div></div>
+    </div>
+    <div data-si="constituida" data-tambien="En proceso">
+      <label>Objeto social principal</label><input name="objetoSocial" placeholder="Ej: Comercialización de café especial">
+    </div>
+
+    <h2>El proyecto</h2>
+    <label>¿Qué tipo de proyecto es?</label>
+    <div class="seg seg-col" data-name="tipoProyecto" id="seg-tipo"></div>
+
+    <label>¿Tienen página web?</label>
+    <div class="seg" data-name="tieneWeb" id="seg-web"></div>
+    <div data-si="tieneWeb"><label>Dirección de la página</label><input name="web" placeholder="https://"></div>
+
+    <label>¿Tienen algo iniciado de lo que quieren?</label>
+    <div class="seg" data-name="iniciado" id="seg-iniciado"></div>
+    <div data-si="iniciado">
+      <label>Porcentaje de avance</label>
+      <div class="avance"><input type="range" name="avance" id="avance" min="0" max="100" step="5" value="0"><b id="avance-txt">0%</b></div>
+      <label>¿Qué tienen hoy?</label><textarea name="queTienen" rows="3" placeholder="Ej: logo, cuenta de Instagram, un prototipo en Excel, clientes piloto…"></textarea>
+    </div>
+
+    <h2>El proceso</h2>
     <div class="row">
       <div><label>Servicio</label><select name="servicio" id="servicio"></select></div>
       <div><label>Etapa</label><select name="etapa" id="etapa"></select></div>
@@ -57,6 +86,29 @@
   const opts = (sel, list) => list.forEach(v => sel.add(new Option(v, v)));
   opts(document.getElementById('servicio'), D.servicios);
   opts(document.getElementById('etapa'), D.etapas);
+  opts(document.getElementById('tiempo'), D.tiempos);
+
+  // Botones de opción (Sí / No, tipo de proyecto) y campos que aparecen según la respuesta
+  const valores = {};
+  const segmento = (id, lista) => {
+    const cont = document.getElementById(id), name = cont.dataset.name;
+    lista.forEach(v => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = v;
+      b.onclick = () => { valores[name] = valores[name] === v ? '' : v; [...cont.children].forEach(x => x.classList.toggle('on', x.textContent === valores[name])); mostrar(); };
+      cont.appendChild(b);
+    });
+  };
+  const mostrar = () => document.querySelectorAll('[data-si]').forEach(el => {
+    const v = valores[el.dataset.si]; el.style.display = (v === 'Sí' || (el.dataset.tambien && v === el.dataset.tambien)) ? '' : 'none';
+  });
+  segmento('seg-constituida', D.constituida);
+  segmento('seg-tipo', D.tiposProyecto);
+  segmento('seg-web', ['Sí', 'No']);
+  segmento('seg-iniciado', ['Sí', 'No']);
+  mostrar();
+  const av = document.getElementById('avance');
+  const pintarAvance = () => { document.getElementById('avance-txt').textContent = av.value + '%'; av.style.setProperty('--p', av.value + '%'); };
+  av.addEventListener('input', pintarAvance); pintarAvance();
   ['nombre', 'empresa', 'correo', 'telefono', 'idea', 'presupuesto', 'filaContacto'].forEach(k => { if (D[k] != null && D[k] !== '') f[k].value = D[k]; });
   if (!f.proximoPaso.value) f.proximoPaso.value = 'Primera cita virtual';
 
@@ -64,7 +116,7 @@
     e.preventDefault();
     const btn = document.getElementById('guardar'), err = document.getElementById('err');
     btn.disabled = true; btn.textContent = 'Creando carpeta…'; err.style.display = 'none';
-    const datos = Object.fromEntries(new FormData(f));
+    const datos = Object.assign(Object.fromEntries(new FormData(f)), valores);
     google.script.run
       .withSuccessHandler(r => {
         document.getElementById('vista-form').style.display = 'none';
