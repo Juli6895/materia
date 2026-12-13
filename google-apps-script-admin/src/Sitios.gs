@@ -23,6 +23,25 @@ const BOLD_API = 'https://integrations.api.bold.co';
 // Compra automática del dominio cuando el cliente paga: solo si cuesta hasta este valor (US$, primer año) y no es premium.
 const TOPE_POR_DEFECTO = 20;
 
+/**
+ * Ejecutar UNA vez desde el editor de Apps Script (botón ▶ Ejecutar) para que Google pida
+ * aceptar los permisos nuevos: leer páginas y llamar a Vercel/Bold, enviar correos y programar la revisión de pagos.
+ */
+function autorizarPermisos() {
+  UrlFetchApp.fetch('https://dns.google/resolve?type=A&name=example.com');
+  MailApp.getRemainingDailyQuota();
+  ScriptApp.getProjectTriggers();
+  DriveApp.getRootFolder();
+  CalendarApp.getDefaultCalendar();
+  SpreadsheetApp.openById(ID_HOJA).getName();
+  Session.getEffectiveUser().getEmail();
+  return 'Permisos autorizados';
+}
+
+const MSG_PERMISOS = 'Falta autorizar los permisos nuevos del panel. Abre el editor de Apps Script, elige la función "autorizarPermisos", pulsa Ejecutar y acepta los permisos; luego recarga esta página.';
+
+function esErrorPermiso_(e) { return /No cuentas con el permiso|script\.external_request|You do not have permission|Authorization is required/i.test(String((e && e.message) || e)); }
+
 /* ---------------- Configuración ---------------- */
 
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -119,7 +138,10 @@ function buscarSitio(dominio) {
   if (fila < 0) {
     // No lo creamos desde aquí: ¿existe en internet? Lo leemos para poder rehacerlo.
     let en = null;
-    try { en = analizarSitioExistente_(dominio); } catch (e) { en = { motivo: 'Error al leerlo: ' + e.message }; }
+    try { en = analizarSitioExistente_(dominio); } catch (e) {
+      if (esErrorPermiso_(e)) throw new Error(MSG_PERMISOS);
+      en = { motivo: 'Error al leerlo: ' + e.message };
+    }
     const dom = normalizarDominio_(dominio);
     if (en && en.datos) return { encontrado: false, dominio: dom, existeEnLinea: true, plataforma: en.plataforma, datos: en.datos };
     // No se pudo leer: se revisa si el dominio al menos está registrado y apunta a algún servidor.
@@ -177,7 +199,7 @@ function analizarSitioExistente_(dominio) {
         const code = x.getResponseCode();
         if (code < 400) { if (/<html|<body|<head/i.test(x.getContentText().slice(0, 20000))) { r = x; break; } intentos.push(u + ' → no es una página web'); }
         else intentos.push(u + ' → HTTP ' + code);
-      } catch (e) { intentos.push(u + ' → ' + String(e.message).slice(0, 120)); }
+      } catch (e) { if (esErrorPermiso_(e)) throw e; intentos.push(u + ' → ' + String(e.message).slice(0, 120)); }
     }
     if (r) break;
   }

@@ -200,7 +200,7 @@
 
   const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
   const num = n => Number(n || 0).toLocaleString('es-CO');
-  function error(msg) { const e = $('err'); e.textContent = msg; e.style.display = msg ? 'block' : 'none'; if (msg) window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function error(msg) { const e = $('err'); if (/No cuentas con el permiso|script\.external_request/i.test(msg || '')) msg = 'Falta autorizar los permisos nuevos del panel. Abre el editor de Apps Script, elige la función "autorizarPermisos", pulsa Ejecutar y acepta los permisos; luego recarga esta página.'; e.textContent = msg; e.style.display = msg ? 'block' : 'none'; if (msg) window.scrollTo({ top: 0, behavior: 'smooth' }); }
   function llamar(fn, args, ok, boton) {
     error('');
     if (boton) { boton.disabled = true; boton.dataset.t = boton.textContent; boton.textContent = 'Trabajando…'; }
