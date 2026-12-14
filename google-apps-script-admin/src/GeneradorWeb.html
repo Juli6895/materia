@@ -141,7 +141,7 @@
 
     <div class="box" style="position:sticky;top:14px">
       <div class="preview-head"><h2 style="margin:0">Vista previa</h2><span class="muted">se actualiza al escribir</span></div>
-      <iframe id="preview" sandbox="allow-same-origin"></iframe>
+      <iframe id="preview" sandbox="allow-scripts allow-popups allow-forms"></iframe>
     </div>
   </div>
 </div>
@@ -312,13 +312,33 @@
     clearTimeout(t);
     if (estado.tipo === 'html') {
       const idx = estado.archivos.find(a => a.ruta.toLowerCase() === 'index.html') || (estado.archivos.filter(a => /\.html?$/i.test(a.ruta) && a.ruta.indexOf('/') < 0).length === 1 ? estado.archivos.find(a => /\.html?$/i.test(a.ruta)) : null);
-      $('preview').srcdoc = idx ? new TextDecoder('utf-8').decode(Uint8Array.from(atob(idx.base64), c => c.charCodeAt(0)))
-        : (estado.previa || '<p style="font-family:sans-serif;color:#6E6A62;padding:30px">Sube los archivos del diseño para verlo aquí.</p>');
+      $('preview').srcdoc = idx ? prepararPrevia(new TextDecoder('utf-8').decode(Uint8Array.from(atob(idx.base64), c => c.charCodeAt(0))), idx.ruta)
+        : (estado.previa ? prepararPrevia(estado.previa, '') : '<p style="font-family:sans-serif;color:#6E6A62;padding:30px">Sube los archivos del diseño para verlo aquí.</p>');
       return;
     }
     t = setTimeout(() => google.script.run.withSuccessHandler(html => $('preview').srcdoc = html).vistaPreviaSitio(datos()), 450);
   }
   CAMPOS.forEach(k => $(k).addEventListener('input', vistaPrevia));
+
+  /* ---------- vista previa de un HTML propio: ejecuta sus scripts de forma aislada ---------- */
+  const MIME = { css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+    svg: 'image/svg+xml', ico: 'image/x-icon', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', json: 'application/json', webmanifest: 'application/manifest+json', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf' };
+  // El iframe no tiene el origen del panel, así que localStorage no existe: se simula en memoria para que la página arranque.
+  const SHIM = '<script>(function(){function m(){var d={};return{getItem:function(k){return k in d?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}' +
+    'try{window.localStorage.length}catch(e){try{Object.defineProperty(window,"localStorage",{value:m(),configurable:true});Object.defineProperty(window,"sessionStorage",{value:m(),configurable:true})}catch(x){}}' +
+    'try{if(navigator.serviceWorker){navigator.serviceWorker.register=function(){return Promise.reject(new Error("vista previa"))}}}catch(e){}})();<\/script>';
+  function prepararPrevia(html, rutaIndex) {
+    const carpeta = rutaIndex.indexOf('/') > 0 ? rutaIndex.slice(0, rutaIndex.lastIndexOf('/') + 1) : '';
+    let out = html;
+    estado.archivos.forEach(a => {
+      const ext = a.ruta.split('.').pop().toLowerCase();
+      if (!MIME[ext] || a.ruta === rutaIndex || a.tam > 6 * 1048576) return;
+      const rel = a.ruta.indexOf(carpeta) === 0 ? a.ruta.slice(carpeta.length) : a.ruta;
+      const esc = rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      out = out.replace(new RegExp('(["\'(])(?:\\./)?' + esc + '(?=["\')?#])', 'g'), '$1data:' + MIME[ext] + ';base64,' + a.base64);
+    });
+    return /<head[^>]*>/i.test(out) ? out.replace(/<head[^>]*>/i, m => m + SHIM) : SHIM + out;
+  }
 
   /* ---------- tipo: desde cero o HTML propio ---------- */
   function ponerTipo(tipo) {
@@ -331,7 +351,7 @@
   $('tipo').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ponerTipo(b.dataset.tipo); });
 
   const MAX_BYTES = 15 * 1024 * 1024;
-  const IGNORAR = /(^|\/)(\.|node_modules\/|thumbs\.db$|desktop\.ini$)/i;
+  const IGNORAR = /(^|\/)(\.|node_modules\/|thumbs\.db$|desktop\.ini$)|\.(zip|rar|7z)$/i;
   function leer(file, ruta) {
     return new Promise((ok, mal) => {
       const r = new FileReader();
@@ -363,7 +383,10 @@
     }
     const total = estado.archivos.reduce((s, a) => s + a.tam, 0);
     estado.archivos.sort((a, b) => a.ruta.localeCompare(b.ruta)).forEach(a => {
-      const d = el('div'); d.appendChild(el('span', a.ruta)); d.appendChild(el('span', (a.tam / 1024).toFixed(1) + ' KB')); l.appendChild(d);
+      const d = el('div'); d.appendChild(el('span', a.ruta));
+      const der = el('span', (a.tam >= 1048576 ? (a.tam / 1048576).toFixed(1) + ' MB' : (a.tam / 1024).toFixed(1) + ' KB') + ' ');
+      const x = el('button', '✕', 'link'); x.title = 'Quitar este archivo'; x.onclick = () => { estado.archivos = estado.archivos.filter(y => y.ruta !== a.ruta); pintarArchivos(); vistaPrevia(); };
+      der.appendChild(x); d.appendChild(der); l.appendChild(d);
     });
     const pie = el('div'); pie.appendChild(el('b', estado.archivos.length + ' archivos · ' + (total / 1048576).toFixed(2) + ' MB'));
     const q = el('button', 'Quitar todos', 'link'); q.onclick = () => { estado.archivos = []; pintarArchivos(); vistaPrevia(); }; pie.appendChild(q);
