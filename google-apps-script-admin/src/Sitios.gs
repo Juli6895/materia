@@ -454,12 +454,48 @@ function vercel_(metodo, ruta, cuerpo, yaReintento) {
   return j;
 }
 
+// Sube cada archivo por separado: dentro del despliegue, Vercel no acepta más de 10 MB en total.
+// Devuelve las referencias { file, sha, size } que usa POST /v13/deployments.
+function subirArchivosVercel_(archivos) {
+  const refs = [], pendientes = {};
+  archivos.forEach(a => {
+    const bytes = Utilities.base64Decode(a.data);
+    const sha = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1, bytes).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
+    refs.push({ file: a.file, sha: sha, size: bytes.length });
+    pendientes[sha] = { file: a.file, bytes: bytes };
+  });
+  let faltan = Object.keys(pendientes), error = '';
+  for (let intento = 0; intento < 3 && faltan.length; intento++) {
+    if (intento) Utilities.sleep(1500);
+    const p = props_().getProperties();
+    const url = VERCEL_API + '/v2/files' + (p.VERCEL_TEAM_ID ? '?teamId=' + encodeURIComponent(p.VERCEL_TEAM_ID) : '');
+    const fallidos = [];
+    for (let i = 0; i < faltan.length; i += 10) {
+      const lote = faltan.slice(i, i + 10);
+      UrlFetchApp.fetchAll(lote.map(sha => ({
+        url: url, method: 'post', muteHttpExceptions: true, contentType: 'application/octet-stream', payload: pendientes[sha].bytes,
+        headers: { Authorization: 'Bearer ' + p.VERCEL_TOKEN, 'x-vercel-digest': sha }
+      }))).forEach((r, k) => {
+        const code = r.getResponseCode();
+        if (code < 300) return;
+        fallidos.push(lote[k]);
+        error = 'Vercel (' + code + ') al subir ' + pendientes[lote[k]].file + ': ' + r.getContentText().slice(0, 300);
+        const reintentable = code === 429 || code >= 500 || (code === 403 && !p.VERCEL_TEAM_ID && detectarEquipo_());
+        if (!reintentable) throw new Error(error);
+      });
+    }
+    faltan = fallidos;
+  }
+  if (faltan.length) throw new Error(error);
+  return refs;
+}
+
 function publicarVercel_(proyecto, archivos) {
   const dep = vercel_('post', '/v13/deployments?skipAutoDetectionConfirmation=1', {
     name: proyecto,
     target: 'production',
     projectSettings: { framework: null },
-    files: archivos
+    files: subirArchivosVercel_(archivos)
   });
 
   // Que la página sea pública (Vercel protege por defecto las vistas previas, no producción; se desactiva por si acaso).
