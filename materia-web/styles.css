@@ -167,7 +167,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--chispa); }
 .agenda-list { list-style: none; margin: 28px 0; display: grid; gap: 8px; font-weight: 500; }
 .mail a { color: var(--chispa); font-weight: 700; }
 .booking { background: #fff; border-radius: var(--r); overflow: hidden; min-height: 560px; border: 1px solid rgba(18,17,16,.08); }
-.booking iframe { width: 100%; height: 640px; border: 0; display: block; }
+/* El calendario de Google muestra el nombre de la cuenta arriba; se recorta esa franja. */
+.booking iframe { width: 100%; height: 704px; margin-top: -64px; border: 0; display: block; }
 .booking-fallback { padding: 40px; display: grid; gap: 18px; align-content: center; min-height: 560px; text-align: center; justify-items: center; }
 .booking-fallback .cal { width: 110px; height: 110px; border-radius: 22px; background: var(--tinta); color: var(--papel); display: grid; place-items: center; font-family: var(--serif); font-size: 52px; transform: rotate(-6deg); box-shadow: 10px 10px 0 var(--chispa); }
 
