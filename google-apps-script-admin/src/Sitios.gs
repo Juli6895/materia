@@ -435,7 +435,7 @@ function actualizarCliente_(id, url, valor) {
 
 /* ---------------- Vercel ---------------- */
 
-function vercel_(metodo, ruta, cuerpo) {
+function vercel_(metodo, ruta, cuerpo, yaReintento) {
   const p = props_().getProperties();
   const team = p.VERCEL_TEAM_ID ? (ruta.indexOf('?') >= 0 ? '&' : '?') + 'teamId=' + encodeURIComponent(p.VERCEL_TEAM_ID) : '';
   const opciones = { method: metodo, muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + p.VERCEL_TOKEN } };
@@ -447,6 +447,8 @@ function vercel_(metodo, ruta, cuerpo) {
   if (code >= 300) {
     const err = new Error('Vercel (' + code + ') en ' + metodo.toUpperCase() + ' ' + ruta.split('?')[0] + ': ' + ((j.error && (j.error.message || j.error.code)) || r.getContentText().slice(0, 300)));
     err.codigo = j.error && j.error.code; err.status = code;
+    // Una cuenta de Vercel puede ser un "equipo": el token solo sirve indicando su ID. Se busca solo y se reintenta una vez.
+    if (code === 403 && !p.VERCEL_TEAM_ID && !yaReintento && ruta.indexOf('/v2/teams') < 0 && detectarEquipo_()) return vercel_(metodo, ruta, cuerpo, true);
     throw err;
   }
   return j;
@@ -484,6 +486,18 @@ function proyectoDominioVercel_(proyecto) {
   } catch (e) { return ''; }
 }
 
+// Busca el equipo al que pertenece el token. Si hay uno solo, lo guarda. Devuelve su ID o ''.
+function detectarEquipo_() {
+  try {
+    const r = UrlFetchApp.fetch(VERCEL_API + '/v2/teams?limit=20', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + props_().getProperty('VERCEL_TOKEN') } });
+    if (r.getResponseCode() >= 300) return '';
+    const t = JSON.parse(r.getContentText() || '{}').teams || [];
+    if (t.length !== 1) return '';
+    props_().setProperty('VERCEL_TEAM_ID', t[0].id);
+    return t[0].id;
+  } catch (e) { return ''; }
+}
+
 /** Prueba la conexión con Vercel: quién es el dueño del token y qué proyectos ve. */
 function probarVercel() {
   if (!props_().getProperty('VERCEL_TOKEN')) throw new Error('Aún no hay token de Vercel guardado.');
@@ -491,7 +505,16 @@ function probarVercel() {
   try {
     const u = vercel_('get', '/v2/user').user || {};
     out.pasos.push('✓ El token es válido: cuenta ' + (u.username || u.email || u.id) + (u.defaultTeamId ? ' (equipo por defecto ' + u.defaultTeamId + ')' : ''));
-  } catch (e) { out.pasos.push('✗ El token no sirve: ' + e.message); return out; }
+    const eq = props_().getProperty('VERCEL_TEAM_ID');
+    if (eq) out.pasos.push('✓ Se usa el ID de equipo ' + eq + (props_().getProperty('VERCEL_TEAM_ID') ? ' (guardado automáticamente o desde Configuración)' : ''));
+  } catch (e) {
+    out.pasos.push('✗ El token no sirve: ' + e.message);
+    try {
+      const r = UrlFetchApp.fetch(VERCEL_API + '/v2/teams?limit=20', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + props_().getProperty('VERCEL_TOKEN') } });
+      out.pasos.push('Consulta de equipos: HTTP ' + r.getResponseCode() + (r.getResponseCode() < 300 ? ' → ' + ((JSON.parse(r.getContentText()).teams || []).map(t => t.slug + ' = ' + t.id).join(', ') || 'ninguno') : ' (el token parece mal copiado o ya no existe: crea otro y vuelve a guardarlo)'));
+    } catch (x) {}
+    return out;
+  }
   try {
     const p = vercel_('get', '/v9/projects?limit=20').projects || [];
     out.pasos.push('✓ Puede ver ' + p.length + ' proyectos: ' + p.map(x => x.name).slice(0, 8).join(', '));
