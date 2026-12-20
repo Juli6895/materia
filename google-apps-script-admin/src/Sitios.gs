@@ -580,7 +580,12 @@ function conectarDominio_(proyecto, dominio) {
   }
   [raiz, www].filter(Boolean).forEach(x => (x.verification || []).forEach(v =>
     registros.push({ tipo: v.type, nombre: v.domain, valor: v.value })));
-  return { verificado: !!raiz.verified, registros: registros };
+  // "verified" solo dice que Vercel aceptó el dominio; "misconfigured" dice si el DNS todavía apunta a otro servidor.
+  let apunta = false;
+  if (raiz.verified) {
+    try { apunta = vercel_('get', '/v6/domains/' + encodeURIComponent(dominio) + '/config').misconfigured === false; } catch (e) { console.warn(e.message); }
+  }
+  return { verificado: apunta, registros: registros };
 }
 
 /** Consulta si un dominio está disponible y su precio (USD, por año) en Vercel. */
