@@ -445,7 +445,7 @@ function vercel_(metodo, ruta, cuerpo) {
   try { j = JSON.parse(r.getContentText() || '{}'); } catch (e) {}
   const code = r.getResponseCode();
   if (code >= 300) {
-    const err = new Error('Vercel (' + code + '): ' + ((j.error && (j.error.message || j.error.code)) || r.getContentText().slice(0, 300)));
+    const err = new Error('Vercel (' + code + ') en ' + metodo.toUpperCase() + ' ' + ruta.split('?')[0] + ': ' + ((j.error && (j.error.message || j.error.code)) || r.getContentText().slice(0, 300)));
     err.codigo = j.error && j.error.code; err.status = code;
     throw err;
   }
@@ -455,7 +455,6 @@ function vercel_(metodo, ruta, cuerpo) {
 function publicarVercel_(proyecto, archivos) {
   const dep = vercel_('post', '/v13/deployments?skipAutoDetectionConfirmation=1', {
     name: proyecto,
-    project: proyecto,
     target: 'production',
     projectSettings: { framework: null },
     files: archivos
@@ -483,6 +482,21 @@ function proyectoDominioVercel_(proyecto) {
     const doms = (r.domains || []).map(x => x.name).filter(n => /\.vercel\.app$/.test(n)).sort((a, b) => a.length - b.length);
     return doms[0] || '';
   } catch (e) { return ''; }
+}
+
+/** Prueba la conexión con Vercel: quién es el dueño del token y qué proyectos ve. */
+function probarVercel() {
+  if (!props_().getProperty('VERCEL_TOKEN')) throw new Error('Aún no hay token de Vercel guardado.');
+  const out = { pasos: [] };
+  try {
+    const u = vercel_('get', '/v2/user').user || {};
+    out.pasos.push('✓ El token es válido: cuenta ' + (u.username || u.email || u.id) + (u.defaultTeamId ? ' (equipo por defecto ' + u.defaultTeamId + ')' : ''));
+  } catch (e) { out.pasos.push('✗ El token no sirve: ' + e.message); return out; }
+  try {
+    const p = vercel_('get', '/v9/projects?limit=20').projects || [];
+    out.pasos.push('✓ Puede ver ' + p.length + ' proyectos: ' + p.map(x => x.name).slice(0, 8).join(', '));
+  } catch (e) { out.pasos.push('✗ No puede listar proyectos: ' + e.message); }
+  return out;
 }
 
 /** Agrega el dominio (y www) al proyecto y devuelve los registros DNS que hay que configurar. */

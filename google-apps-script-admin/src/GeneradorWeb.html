@@ -185,7 +185,7 @@
     <label class="check"><input type="checkbox" id="cfg-auto" checked> Comprar el dominio automáticamente cuando Bold confirme el pago</label>
     <label>Tope por dominio (US$, primer año)</label><input id="cfg-tope" type="number" min="1" step="1" value="20" style="max-width:160px">
     <p class="muted">Si el dominio cuesta más, es premium o ya no está disponible, no se compra y te llega un correo para que decidas. Activa también "Revisar pagos cada hora" en Páginas creadas.</p>
-    <div class="actions"><button class="btn" id="btn-config">Guardar configuración</button></div>
+    <div class="actions"><button class="btn" id="btn-config">Guardar configuración</button><button class="btn btn-ghost" id="btn-probar">Probar conexión con Vercel</button></div>
     <div id="res-config"></div>
   </div>
 </div>
@@ -546,6 +546,11 @@
       const b = $('res-config'); b.innerHTML = ''; const a = el('div', null, 'aviso'); a.textContent = '✓ Configuración guardada.'; b.appendChild(a);
     }, $('btn-config'));
   };
+
+  $('btn-probar').onclick = () => llamar('probarVercel', [], r => {
+    const b = $('res-config'); b.innerHTML = ''; const a = el('div', null, 'aviso');
+    r.pasos.forEach(p => a.appendChild(el('p', p))); b.appendChild(a);
+  }, $('btn-probar'));
 
   /* ---------- inicio ---------- */
   llamar('datosGenerador', [], r => {
